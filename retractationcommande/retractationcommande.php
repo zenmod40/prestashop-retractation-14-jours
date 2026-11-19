@@ -35,12 +35,14 @@ class RetractationCommande extends Module
     const OR_STATE_PACKAGE_RECEIVED = 3;     // Colis reçu
     const OR_STATE_DENIED = 4;               // Retour refusé
     const OR_STATE_COMPLETED = 5;            // Retour terminé
+    // État ajouté par le module (id variable selon la boutique) : demande classée sans suite.
+    const CONFIG_OR_STATE_CLOSED = 'RETRACTATION_OR_STATE_CLOSED';
 
     public function __construct()
     {
         $this->name = 'retractationcommande';
         $this->tab = 'administration';
-        $this->version = '1.6.3';
+        $this->version = '1.7.0';
         $this->author = 'ZM40';
         $this->need_instance = 0;
         $this->ps_versions_compliancy = ['min' => '1.7.6.0', 'max' => '9.99.99'];
@@ -79,7 +81,49 @@ class RetractationCommande extends Module
             && Configuration::updateValue('RETRACTATION_RETURN_ADDRESS', '', true)
             && Configuration::updateValue('RETRACTATION_RETURN_INSTRUCTIONS', '', true)
             && Configuration::updateValue('RETRACTATION_RETURN_SLIP', 1)
-            && $this->installDefaultStateMapping();
+            && $this->installDefaultStateMapping()
+            && $this->installClosedReturnState();
+    }
+
+    /**
+     * Id de l'état de retour natif « Procédure close (sans suite) », 0 s'il
+     * n'existe plus (supprimé depuis Commandes > Statuts de retour).
+     */
+    public static function getClosedReturnStateId()
+    {
+        $id = (int) Configuration::getGlobalValue(self::CONFIG_OR_STATE_CLOSED);
+
+        return ($id && Validate::isLoadedObject(new OrderReturnState($id))) ? $id : 0;
+    }
+
+    /**
+     * Crée l'état de retour natif affiché au client quand sa demande est
+     * classée sans suite : « procédure close », et non « retour refusé ».
+     * Idempotent (installation, mise à jour, réinstallation).
+     */
+    public function installClosedReturnState()
+    {
+        if (self::getClosedReturnStateId()) {
+            return true;
+        }
+        $names = [
+            'fr' => 'Procédure close (sans suite)',
+            'en' => 'Procedure closed (no follow-up)',
+            'de' => 'Verfahren abgeschlossen (ohne Folge)',
+            'es' => 'Procedimiento cerrado (sin continuación)',
+            'it' => 'Procedura chiusa (senza seguito)',
+            'nl' => 'Procedure gesloten (zonder vervolg)',
+            'pl' => 'Procedura zamknięta (bez dalszych działań)',
+            'pt' => 'Procedimento encerrado (sem seguimento)',
+        ];
+        $state = new OrderReturnState();
+        $state->color = '#9E9E9E';
+        foreach (Language::getLanguages(false) as $lang) {
+            $iso = (string) $lang['iso_code'];
+            $state->name[(int) $lang['id_lang']] = isset($names[$iso]) ? $names[$iso] : $names['en'];
+        }
+
+        return $state->add() && Configuration::updateGlobalValue(self::CONFIG_OR_STATE_CLOSED, (int) $state->id);
     }
 
     /**
@@ -112,7 +156,9 @@ class RetractationCommande extends Module
 
         // Les tables retractation_request(_history) sont volontairement conservées :
         // les demandes de rétractation sont des preuves légales et doivent
-        // survivre à une réinstallation du module.
+        // survivre à une réinstallation du module. L'état de retour « Procédure
+        // close » et sa clé RETRACTATION_OR_STATE_CLOSED aussi : des retours
+        // natifs y pointent, et la réinstallation le réutilise.
         return $this->uninstallTab()
             && parent::uninstall();
     }

@@ -8,7 +8,8 @@
     {if $rc_request->status == 'pending'}<span class="badge badge-warning">À vérifier</span>
     {elseif $rc_request->status == 'accepted'}<span class="badge badge-info">Conforme — procédure envoyée</span>
     {elseif $rc_request->status == 'refused'}<span class="badge badge-danger">Refusée</span>
-    {elseif $rc_request->status == 'refunded'}<span class="badge badge-success">Remboursée</span>{/if}
+    {elseif $rc_request->status == 'refunded'}<span class="badge badge-success">Remboursée</span>
+    {elseif $rc_request->status == 'closed'}<span class="badge">Classée sans suite</span>{/if}
   </div>
 
   <div class="row">
@@ -217,6 +218,21 @@
         </form>
       </div>
     </div>
+    <div class="row" style="margin-top:20px;">
+      <div class="col-lg-6">
+        <form method="post" action="{$rc_current_index}">
+          <div class="form-group">
+            <label for="close_note">Le client ne donne pas suite ? Note interne (facultative, jamais envoyée au client)</label>
+            <textarea name="close_note" id="close_note" class="form-control" rows="2" placeholder="Ex. : relancé le 12/11, pas de réponse."></textarea>
+          </div>
+          <button type="submit" name="submitCloseRetractation" class="btn btn-default"
+                  onclick="return confirm('Classer cette demande sans suite ? Aucun e-mail ne sera envoyé au client.');">
+            <i class="icon-archive"></i> Classer sans suite
+          </button>
+          <p class="help-block">Aucun e-mail n'est envoyé. Le retour PrestaShop lié est clos, et le client peut déposer une nouvelle demande s'il est encore dans le délai.</p>
+        </form>
+      </div>
+    </div>
   {elseif $rc_request->status == 'accepted'}
     <form method="post" action="{$rc_current_index}">
       <button type="submit" name="submitRefundRetractation" class="btn btn-success"
@@ -225,5 +241,48 @@
       </button>
       <p class="help-block">Le remboursement réel s'effectue depuis la fiche commande (remboursement standard natif).</p>
     </form>
+    <div class="row" style="margin-top:20px;">
+      <div class="col-lg-6">
+        <form method="post" action="{$rc_current_index}">
+          <div class="form-group">
+            <label for="close_note">Le client ne donne pas suite ? Note interne (facultative, jamais envoyée au client)</label>
+            <textarea name="close_note" id="close_note" class="form-control" rows="2" placeholder="Ex. : relancé le 12/11, pas de réponse."></textarea>
+          </div>
+          <button type="submit" name="submitCloseRetractation" class="btn btn-default"
+                  onclick="return confirm('Classer cette demande sans suite ? Aucun e-mail ne sera envoyé au client.');">
+            <i class="icon-archive"></i> Classer sans suite
+          </button>
+          <p class="help-block">Aucun e-mail n'est envoyé. Le retour PrestaShop lié est clos, et le client peut déposer une nouvelle demande s'il est encore dans le délai.</p>
+        </form>
+      </div>
+    </div>
   {/if}
 </div>
+
+{if $rc_history|@count}
+<div class="panel">
+  <div class="panel-heading"><i class="icon-time"></i> Historique de la demande</div>
+  <table class="table">
+    <thead>
+      <tr><th>Date</th><th>Changement</th><th>Par</th><th>Note / motif</th></tr>
+    </thead>
+    <tbody>
+      {foreach $rc_history as $h}
+        <tr>
+          <td>{$h.date_add|escape:'html':'UTF-8'}</td>
+          <td>
+            {if $h.status_from == ''}Dépôt de la demande{else}{$rc_status_labels[$h.status_from]|default:$h.status_from|escape:'html':'UTF-8'}{/if}
+            &rarr; <strong>{$rc_status_labels[$h.status_to]|default:$h.status_to|escape:'html':'UTF-8'}</strong>
+          </td>
+          <td>
+            {if $h.source == 'front'}Client (espace client)
+            {elseif $h.employee}{$h.employee|escape:'html':'UTF-8'}{if $h.source != 'bo'} <small class="text-muted">via {$h.source|escape:'html':'UTF-8'}</small>{/if}
+            {else}{$h.source|escape:'html':'UTF-8'}{/if}
+          </td>
+          <td>{if $h.comment}{$h.comment|escape:'html':'UTF-8'|nl2br nofilter}{else}<span class="text-muted">—</span>{/if}</td>
+        </tr>
+      {/foreach}
+    </tbody>
+  </table>
+</div>
+{/if}

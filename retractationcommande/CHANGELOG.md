@@ -2,6 +2,16 @@
 
 Toutes les évolutions notables du module. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/).
 
+## [1.7.0] — non publiée
+
+### Ajouté
+- **Statut « Classée sans suite ».** Quand un client ouvre une demande puis ne donne plus de nouvelles, le service client peut la clore, qu'elle soit encore à vérifier ou déjà validée (« Conforme — procédure envoyée »). Aucun e-mail n'est envoyé au client ; une note interne facultative permet d'indiquer pourquoi (relances, échanges). Le retour produit natif lié passe dans un nouvel état, « Procédure close (sans suite) », créé par le module et traduit dans les huit langues : dans son espace client, le client lit que la procédure est close, pas que son retour est refusé. La commande redevient libre : si le client revient dans le délai légal, il peut déposer une nouvelle demande. Le statut est disponible dans le filtre de la liste des demandes.
+- **Historique visible dans la fiche d'une demande.** Chaque changement de statut, enregistré depuis la 1.6.0, s'affiche désormais sous la demande : date, employé (ou client pour le dépôt), motif de refus ou note interne.
+- **`RetractationWorkflow::close()`** pour les modules tiers (Régie) : même geste que le back-office, code d'erreur `note_invalid` pour une note refusée. `RetractationWorkflow::API_VERSION` passe à 2.
+
+### Corrigé
+- **Statut à jour juste après un geste SAV.** Après un clic sur « Conforme », « Refuser », « Remboursée » ou « Classer sans suite », la fiche affichait encore l'ancien statut et ses boutons jusqu'au rechargement de la page, alors que le geste était bien enregistré.
+
 ## [1.6.3] — 2026-10-07
 
 ### Modifié

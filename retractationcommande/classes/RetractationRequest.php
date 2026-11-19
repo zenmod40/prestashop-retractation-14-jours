@@ -27,6 +27,7 @@ class RetractationRequest extends ObjectModel
     const STATUS_ACCEPTED = 'accepted';   // Conforme — procédure de retour envoyée
     const STATUS_REFUSED = 'refused';     // Non conforme (hors délai, exclusion légale…)
     const STATUS_REFUNDED = 'refunded';   // Remboursée
+    const STATUS_CLOSED = 'closed';       // Classée sans suite (client sans nouvelles)
 
     /** @var int */
     public $id_shop;
@@ -124,7 +125,18 @@ class RetractationRequest extends ObjectModel
     }
 
     /**
-     * Dernière demande active (non refusée) pour une commande.
+     * Condition SQL « demande active ». Refusée ou classée sans suite, une
+     * demande libère la commande : le client peut en déposer une nouvelle.
+     *
+     * @return string fragment SQL `status` NOT IN (...)
+     */
+    public static function sqlActiveCondition()
+    {
+        return "`status` NOT IN ('" . pSQL(self::STATUS_REFUSED) . "', '" . pSQL(self::STATUS_CLOSED) . "')";
+    }
+
+    /**
+     * Dernière demande active (ni refusée ni classée sans suite) pour une commande.
      *
      * @return array|false ligne SQL ou false
      */
@@ -132,9 +144,9 @@ class RetractationRequest extends ObjectModel
     {
         return Db::getInstance()->getRow(
             'SELECT * FROM `' . _DB_PREFIX_ . 'retractation_request`
-             WHERE `id_order` = ' . (int) $idOrder . "
-               AND `status` != '" . pSQL(self::STATUS_REFUSED) . "'
-             ORDER BY `date_add` DESC"
+             WHERE `id_order` = ' . (int) $idOrder . '
+               AND ' . self::sqlActiveCondition() . '
+             ORDER BY `date_add` DESC'
         );
     }
 
@@ -166,7 +178,10 @@ class RetractationRequest extends ObjectModel
             $remaining[(int) $product['id_order_detail']] = (int) $product['product_quantity'];
         }
 
-        // Quantités engagées dans les retours natifs (hors retours refusés).
+        // Quantités engagées dans les retours natifs : hors retours refusés, et
+        // hors retours liés à une demande du module refusée ou classée sans
+        // suite (indépendant de l'id de l'état « Procédure close », que le
+        // marchand peut supprimer).
         $returned = Db::getInstance()->executeS(
             'SELECT ord.`id_order_detail`, SUM(ord.`product_quantity`) AS qty
              FROM `' . _DB_PREFIX_ . 'order_return_detail` ord
@@ -174,6 +189,11 @@ class RetractationRequest extends ObjectModel
                 ON o.`id_order_return` = ord.`id_order_return`
              WHERE o.`id_order` = ' . (int) $order->id . '
                AND o.`state` != ' . (int) RetractationCommande::OR_STATE_DENIED . '
+               AND NOT EXISTS (
+                   SELECT 1 FROM `' . _DB_PREFIX_ . 'retractation_request` rr
+                   WHERE rr.`id_order_return` = o.`id_order_return`
+                     AND NOT (' . self::sqlActiveCondition() . ')
+               )
              GROUP BY ord.`id_order_detail`'
         ) ?: [];
         foreach ($returned as $row) {
@@ -186,9 +206,9 @@ class RetractationRequest extends ObjectModel
         // Demandes actives du module sans retour natif (option désactivée).
         $requests = Db::getInstance()->executeS(
             'SELECT `products_snapshot` FROM `' . _DB_PREFIX_ . 'retractation_request`
-             WHERE `id_order` = ' . (int) $order->id . "
-               AND `status` != '" . pSQL(self::STATUS_REFUSED) . "'
-               AND `id_order_return` = 0"
+             WHERE `id_order` = ' . (int) $order->id . '
+               AND ' . self::sqlActiveCondition() . '
+               AND `id_order_return` = 0'
         ) ?: [];
         foreach ($requests as $row) {
             foreach (self::decodeSnapshot($row['products_snapshot']) as $line) {

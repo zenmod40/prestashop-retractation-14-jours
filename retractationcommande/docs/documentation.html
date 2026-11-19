@@ -164,6 +164,7 @@
   .badge.orange { background: var(--orange-clair); color: #a05a14; }
   .badge.rouge  { background: var(--rouge-clair);  color: #922b21; }
   .badge.bleu   { background: var(--bleu-clair);   color: #0d47a1; }
+  .badge.gris   { background: #ececec;             color: #555; }
   /* ---------- Étapes du parcours ---------- */
   .etapes { counter-reset: etape; margin: 20px 0; padding: 0; list-style: none; }
   .etapes li {
@@ -528,9 +529,15 @@
         <td>Produit reçu, contrôlé, remboursement effectué — email de confirmation envoyé au client</td>
         <td>5 — Retour terminé</td>
       </tr>
+      <tr>
+        <td><span class="badge gris">Classée sans suite</span></td>
+        <td>Le client n'a pas donné suite à sa demande (à vérifier ou déjà validée) — aucun email, note interne facultative</td>
+        <td>Procédure close (sans suite) — état ajouté par le module</td>
+      </tr>
     </table>
     <p>Chaque changement de statut déclenche automatiquement un email au client
-    (procédure de retour / refus motivé / confirmation de remboursement).</p>
+    (procédure de retour / refus motivé / confirmation de remboursement), sauf le classement
+    sans suite, qui reste interne.</p>
 
     <h3>Vue détaillée d'une demande</h3>
     <ul>
@@ -540,6 +547,8 @@
       <li>tableau des produits avec alerte <span class="badge rouge">Potentiellement exclu — à vérifier</span>
         sur les produits visés par une exclusion configurée (art. L221-28) ;</li>
       <li>téléchargement de l'<strong>accusé de réception PDF</strong> archivé ;</li>
+      <li><strong>historique de la demande</strong> : chaque changement de statut avec sa date, l'employé
+        qui l'a fait, et le motif de refus ou la note interne ;</li>
       <li>rappel des points de contrôle légaux (délai, exclusions, remboursement sous 14 jours).</li>
     </ul>
 
@@ -560,6 +569,14 @@
         <strong class="titre">Produit reçu et contrôlé — marquer comme remboursée</strong>
         <p>Après réception et contrôle du produit. Le remboursement réel s'effectue depuis la fiche
         commande (remboursement standard / partiel natif), comme pour n'importe quelle commande.</p>
+      </li>
+      <li>
+        <strong class="titre">Classer sans suite</strong>
+        <p>Quand le client abandonne sa démarche, sur une demande à vérifier ou déjà validée. Aucun
+        email n'est envoyé ; une note interne facultative (relances, échanges) est conservée dans
+        l'historique. Le retour natif lié passe en « Procédure close (sans suite) », état créé par le
+        module pour que le client ne lise pas « Retour refusé », et la commande redevient libre :
+        le client peut déposer une nouvelle demande s'il est encore dans le délai légal.</p>
       </li>
     </ol>
 

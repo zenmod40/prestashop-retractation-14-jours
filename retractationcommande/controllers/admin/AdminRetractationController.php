@@ -93,6 +93,7 @@ class AdminRetractationController extends ModuleAdminController
             RetractationRequest::STATUS_ACCEPTED => 'Conforme — procédure envoyée',
             RetractationRequest::STATUS_REFUSED => 'Refusée',
             RetractationRequest::STATUS_REFUNDED => 'Remboursée',
+            RetractationRequest::STATUS_CLOSED => 'Classée sans suite',
         ];
     }
 
@@ -104,6 +105,7 @@ class AdminRetractationController extends ModuleAdminController
             RetractationRequest::STATUS_ACCEPTED => 'badge-info',
             RetractationRequest::STATUS_REFUSED => 'badge-danger',
             RetractationRequest::STATUS_REFUNDED => 'badge-success',
+            RetractationRequest::STATUS_CLOSED => 'badge-default',
         ];
 
         return '<span class="badge ' . ($classes[$value] ?? 'badge-default') . '">' . ($labels[$value] ?? $value) . '</span>';
@@ -122,6 +124,9 @@ class AdminRetractationController extends ModuleAdminController
 
     public function renderView()
     {
+        // L'objet a pu être chargé avant le geste SAV (postProcess) : on le
+        // relit pour afficher le statut à jour, pas celui d'avant le clic.
+        $this->object = null;
         $request = $this->loadObject();
         if (!Validate::isLoadedObject($request)) {
             $this->errors[] = $this->l('Demande introuvable.');
@@ -169,6 +174,7 @@ class AdminRetractationController extends ModuleAdminController
             'rc_request' => $request,
             'rc_photos' => $rcPhotos,
             'rc_status_labels' => self::getStatusLabels(),
+            'rc_history' => RetractationWorkflow::history($request),
             'rc_order' => Validate::isLoadedObject($order) ? $order : null,
             'rc_customer' => Validate::isLoadedObject($customer) ? $customer : null,
             'rc_products' => $products,
@@ -199,7 +205,8 @@ class AdminRetractationController extends ModuleAdminController
         // pour les téléchargements).
         $isAction = Tools::isSubmit('submitAcceptRetractation')
             || Tools::isSubmit('submitRefuseRetractation')
-            || Tools::isSubmit('submitRefundRetractation');
+            || Tools::isSubmit('submitRefundRetractation')
+            || Tools::isSubmit('submitCloseRetractation');
         $isDownload = Tools::isSubmit('downloadRetractationPdf') || Tools::isSubmit('downloadRetractationPhoto');
         if (($isAction && !$this->access('edit')) || ($isDownload && !$this->access('view'))) {
             $this->errors[] = $this->trans('Access denied.', [], 'Admin.Notifications.Error');
@@ -213,6 +220,8 @@ class AdminRetractationController extends ModuleAdminController
             $this->processRefuse();
         } elseif (Tools::isSubmit('submitRefundRetractation')) {
             $this->processRefund();
+        } elseif (Tools::isSubmit('submitCloseRetractation')) {
+            $this->processClose();
         } elseif (Tools::isSubmit('downloadRetractationPdf')) {
             $this->processDownloadPdf();
         } elseif (Tools::isSubmit('downloadRetractationPhoto')) {
@@ -282,6 +291,18 @@ class AdminRetractationController extends ModuleAdminController
     }
 
     /**
+     * Le client ne donne pas suite : demande close sans e-mail, note interne
+     * facultative conservée dans l'historique.
+     */
+    protected function processClose()
+    {
+        $request = $this->loadRequestOrFail();
+        if ($request && $this->runWorkflow('close', $request, Tools::getValue('close_note'))) {
+            $this->confirmations[] = $this->l('Demande classée sans suite. Aucun e-mail n\'a été envoyé au client ; il peut déposer une nouvelle demande s\'il est encore dans le délai.');
+        }
+    }
+
+    /**
      * Exécute un geste de RetractationWorkflow et traduit ses codes en messages.
      *
      * @return bool true si l'état a changé (même avec avertissements)
@@ -290,14 +311,17 @@ class AdminRetractationController extends ModuleAdminController
     {
         $idEmployee = (int) $this->context->employee->id;
         try {
-            $result = ($action === 'refuse')
-                ? RetractationWorkflow::refuse($request, $reason, $idEmployee, 'bo')
-                : RetractationWorkflow::$action($request, $idEmployee, 'bo');
+            if ($action === 'refuse' || $action === 'close') {
+                $result = RetractationWorkflow::$action($request, $reason, $idEmployee, 'bo');
+            } else {
+                $result = RetractationWorkflow::$action($request, $idEmployee, 'bo');
+            }
         } catch (RetractationWorkflowException $e) {
             $messages = [
                 'bad_status' => $this->l('Cette demande a déjà été traitée : aucune action effectuée, aucun e-mail envoyé.'),
                 'reason_required' => $this->l('Merci d\'indiquer le motif du refus (il sera communiqué au client).'),
                 'reason_invalid' => $this->l('Le motif contient des caractères non autorisés.'),
+                'note_invalid' => $this->l('La note contient des caractères non autorisés.'),
                 'save_failed' => $this->l('Impossible d\'enregistrer le nouvel état : aucun e-mail envoyé.'),
             ];
             $this->errors[] = isset($messages[$e->getMessage()]) ? $messages[$e->getMessage()] : $e->getMessage();

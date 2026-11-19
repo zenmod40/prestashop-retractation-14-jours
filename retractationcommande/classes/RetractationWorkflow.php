@@ -1,7 +1,7 @@
 <?php
 /**
  * Gestes SAV sur une demande de rétractation : accepter, refuser, marquer
- * remboursée. Point d'entrée unique du back-office et des modules tiers
+ * remboursée, classer sans suite. Point d'entrée unique du back-office et des modules tiers
  * (Régie Bridge) : mêmes e-mails, même bon de retour PDF, même
  * synchronisation du retour natif, quel que soit l'appelant.
  *
@@ -18,14 +18,14 @@ require_once __DIR__ . '/RetractationPhoto.php';
 
 class RetractationWorkflowException extends Exception
 {
-    // getMessage() : code stable en snake_case (bad_status, reason_required, reason_invalid, save_failed).
+    // getMessage() : code stable en snake_case (bad_status, reason_required, reason_invalid, note_invalid, save_failed).
     // Avertissements (état enregistré) dans le tableau renvoyé : mail_failed, pdf_failed, history_failed.
 }
 
 class RetractationWorkflow
 {
-    /** Incrémentée à chaque changement du contrat public. */
-    const API_VERSION = 1;
+    /** Incrémentée à chaque changement du contrat public (2 : close()). */
+    const API_VERSION = 2;
 
     /**
      * pending → accepted. Commande non expédiée : e-mail d'annulation.
@@ -159,6 +159,38 @@ class RetractationWorkflow
     }
 
     /**
+     * pending|accepted → closed. Le client a abandonné sa démarche : aucun
+     * e-mail, note interne facultative (historique), retour natif passé en
+     * « Procédure close (sans suite) ». La
+     * commande redevient libre : le client peut redéposer une demande s'il
+     * est encore dans le délai.
+     *
+     * @return array ['status' => 'closed', 'emails' => [], 'warnings' => string[]]
+     *
+     * @throws RetractationWorkflowException
+     */
+    public static function close(RetractationRequest $request, $note, $idEmployee, $source = 'bo')
+    {
+        $note = trim((string) $note);
+        if ($note !== '' && !Validate::isCleanHtml($note)) {
+            throw new RetractationWorkflowException('note_invalid');
+        }
+        $from = (string) $request->status;
+        if (!in_array($from, [RetractationRequest::STATUS_PENDING, RetractationRequest::STATUS_ACCEPTED], true)) {
+            throw new RetractationWorkflowException('bad_status');
+        }
+
+        $logged = self::transition($request, $from, RetractationRequest::STATUS_CLOSED, $idEmployee, $source, null, $note !== '' ? $note : null);
+        $result = self::result($request, $logged);
+        // État « Procédure close (sans suite) » créé par le module : le client
+        // ne lit pas « retour refusé ». Repli sur « Retour refusé » si l'état
+        // a été supprimé de la boutique.
+        $request->setNativeReturnState(RetractationCommande::getClosedReturnStateId() ?: RetractationCommande::OR_STATE_DENIED);
+
+        return $result;
+    }
+
+    /**
      * Chemins absolus des photos jointes par le client (fichiers présents uniquement).
      *
      * @return string[]
@@ -248,11 +280,14 @@ class RetractationWorkflow
      * attendu en base : la condition sur `status` dans l'UPDATE rend le geste
      * sûr face à un double clic ou à deux postes simultanés (BO + Régie).
      *
+     * $reason : motif de refus (colonne refusal_reason + historique) ;
+     * $comment : note interne, historique seulement.
+     *
      * @return bool ligne d'historique écrite
      *
      * @throws RetractationWorkflowException
      */
-    protected static function transition(RetractationRequest $request, $from, $to, $idEmployee, $source, $reason = null)
+    protected static function transition(RetractationRequest $request, $from, $to, $idEmployee, $source, $reason = null, $comment = null)
     {
         if (!Validate::isLoadedObject($request) || $request->status !== $from) {
             throw new RetractationWorkflowException('bad_status');
@@ -288,7 +323,7 @@ class RetractationWorkflow
             $request->refusal_reason = $reason;
         }
 
-        return self::logHistory($request->id, $from, $to, $idEmployee, $source, $reason);
+        return self::logHistory($request->id, $from, $to, $idEmployee, $source, $reason !== null ? $reason : $comment);
     }
 
     protected static function result(RetractationRequest $request, $historyLogged)
