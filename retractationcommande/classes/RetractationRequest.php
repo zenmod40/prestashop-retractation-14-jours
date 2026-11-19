@@ -29,6 +29,22 @@ class RetractationRequest extends ObjectModel
     const STATUS_REFUNDED = 'refunded';   // Remboursée
     const STATUS_CLOSED = 'closed';       // Classée sans suite (client sans nouvelles)
 
+    /**
+     * Libellés SAV des statuts (back-office : liste, fiche, fiche commande).
+     *
+     * @return array status => libellé
+     */
+    public static function getAdminStatusLabels()
+    {
+        return [
+            self::STATUS_PENDING => 'À vérifier',
+            self::STATUS_ACCEPTED => 'Conforme — procédure envoyée',
+            self::STATUS_REFUSED => 'Refusée',
+            self::STATUS_REFUNDED => 'Remboursée',
+            self::STATUS_CLOSED => 'Classée sans suite',
+        ];
+    }
+
     /** @var int */
     public $id_shop;
     /** @var int */

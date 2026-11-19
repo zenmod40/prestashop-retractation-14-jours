@@ -88,13 +88,7 @@ class AdminRetractationController extends ModuleAdminController
 
     public static function getStatusLabels()
     {
-        return [
-            RetractationRequest::STATUS_PENDING => 'À vérifier',
-            RetractationRequest::STATUS_ACCEPTED => 'Conforme — procédure envoyée',
-            RetractationRequest::STATUS_REFUSED => 'Refusée',
-            RetractationRequest::STATUS_REFUNDED => 'Remboursée',
-            RetractationRequest::STATUS_CLOSED => 'Classée sans suite',
-        ];
+        return RetractationRequest::getAdminStatusLabels();
     }
 
     public function displayStatus($value)

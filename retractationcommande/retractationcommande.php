@@ -66,6 +66,7 @@ class RetractationCommande extends Module
             && $this->registerHook('displayCustomerAccount')
             && $this->registerHook('moduleRoutes')
             && $this->registerHook('actionAdminReturnListingFieldsModifier')
+            && $this->registerAdminOrderHooks()
             && Configuration::updateValue('RETRACTATION_SAV_EMAIL', Configuration::get('PS_SHOP_EMAIL'))
             && Configuration::updateValue('RETRACTATION_CREATE_ORDER_RETURN', 1)
             && Configuration::updateValue('RETRACTATION_ALLOW_UNDELIVERED', 1)
@@ -1597,6 +1598,90 @@ document.querySelectorAll("#rc-groups-form .rc-grp-mode").forEach(function(sel){
         ]);
 
         return $this->display(__FILE__, 'views/templates/hook/order-detail.tpl');
+    }
+
+    /**
+     * Encart en tête de la fiche commande du back-office (installation et
+     * upgrade 1.7.0). displayAdminOrder ne sert qu'à PS 1.7.6, dont la page
+     * commande n'a pas displayAdminOrderTop.
+     */
+    public function registerAdminOrderHooks()
+    {
+        return $this->registerHook('displayAdminOrderTop') && $this->registerHook('displayAdminOrder');
+    }
+
+    public function hookDisplayAdminOrderTop($params)
+    {
+        return $this->renderAdminOrderBlock(isset($params['id_order']) ? (int) $params['id_order'] : 0);
+    }
+
+    public function hookDisplayAdminOrder($params)
+    {
+        if (version_compare(_PS_VERSION_, '1.7.7.0', '>=')) {
+            return ''; // déjà affiché par displayAdminOrderTop
+        }
+
+        return $this->renderAdminOrderBlock(isset($params['id_order']) ? (int) $params['id_order'] : 0);
+    }
+
+    /**
+     * Demandes de rétractation de la commande, pour que l'employé qui ouvre la
+     * commande voie qu'une procédure existe (et n'expédie pas une commande
+     * rétractée). Lecture seule : les gestes SAV restent dans la fiche demande.
+     */
+    protected function renderAdminOrderBlock($idOrder)
+    {
+        $employee = $this->context->employee;
+        if ($idOrder <= 0 || !$employee || !$employee->can('view', 'AdminRetractation')) {
+            return '';
+        }
+        $ids = Db::getInstance()->executeS(
+            'SELECT `id_retractation_request` FROM `' . _DB_PREFIX_ . 'retractation_request`
+             WHERE `id_order` = ' . (int) $idOrder . '
+             ORDER BY `date_add` DESC, `id_retractation_request` DESC'
+        );
+        if (!$ids) {
+            return '';
+        }
+
+        $labels = RetractationRequest::getAdminStatusLabels();
+        $active = [RetractationRequest::STATUS_PENDING, RetractationRequest::STATUS_ACCEPTED];
+        $requests = [];
+        $hasActive = false;
+        foreach ($ids as $row) {
+            $request = new RetractationRequest((int) $row['id_retractation_request']);
+            if (!Validate::isLoadedObject($request)) {
+                continue;
+            }
+            $isActive = in_array($request->status, $active, true);
+            $hasActive = $hasActive || $isActive;
+            $lastNote = '';
+            foreach (RetractationWorkflow::history($request) as $h) {
+                if (trim((string) $h['comment']) !== '') {
+                    $lastNote = (string) $h['comment'];
+                }
+            }
+            $requests[] = [
+                'reference' => $request->reference,
+                'status_label' => isset($labels[$request->status]) ? $labels[$request->status] : $request->status,
+                'active' => $isActive,
+                'not_shipped' => $isActive && $request->shipping_phase === 'pending',
+                'date_add' => Tools::displayDate($request->date_add),
+                'deadline' => RetractationRequest::isRealDeliveryDate($request->legal_deadline)
+                    ? Tools::displayDate($request->legal_deadline) : '',
+                'note' => $lastNote,
+                'link' => $this->context->link->getAdminLink('AdminRetractation', true, [], [
+                    'id_retractation_request' => (int) $request->id,
+                    'viewretractation_request' => 1,
+                ]),
+            ];
+        }
+        if (!$requests) {
+            return '';
+        }
+        $this->context->smarty->assign(['rc_requests' => $requests, 'rc_has_active' => $hasActive]);
+
+        return $this->display(__FILE__, 'views/templates/hook/admin-order.tpl');
     }
 
     /**
