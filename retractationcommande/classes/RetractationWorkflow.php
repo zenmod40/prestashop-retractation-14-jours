@@ -456,7 +456,13 @@ class RetractationWorkflow
             _PS_MODULE_DIR_ . 'retractationcommande/retractationcommande.php',
             'views/templates/front/pdf-bon-retour.tpl'
         );
-        $filename = RetractationPdf::generate($html, (int) $request->id, null, 'bon_retour');
+        try {
+            $filename = RetractationPdf::generate($html, (int) $request->id, null, 'bon_retour');
+        } catch (Throwable $e) {
+            // Le geste SAV et l'e-mail passent sans bon de retour ; la cause est consignée.
+            PrestaShopLogger::addLog('Rétractation ' . $request->reference . ', bon de retour PDF : ' . $e->getMessage(), 3, null, 'RetractationRequest', (int) $request->id, true);
+            $filename = null;
+        }
         $path = $filename ? RetractationPdf::getPath($filename) : null;
         if (!$path) {
             return null;

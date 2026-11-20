@@ -28,6 +28,12 @@ class RetractationPdf
      */
     public static function generate($html, $idRequest, $appendHtml = null, $prefix = 'accuse_retractation')
     {
+        // Sans cette constante, une erreur TCPDF fait un die() qui coupe la
+        // réponse au client ; avec, elle lève une exception que l'appelant
+        // intercepte et consigne. Sans effet si TCPDF est déjà chargé.
+        if (!defined('K_TCPDF_THROW_EXCEPTION_ERROR')) {
+            define('K_TCPDF_THROW_EXCEPTION_ERROR', true);
+        }
         if (!class_exists('TCPDF')) {
             return null;
         }
@@ -50,7 +56,11 @@ class RetractationPdf
             $pdf->AddPage();
             $pdf->writeHTML($appendHtml, true, false, true, false, '');
         }
-        $pdf->Output($dir . $filename, 'F');
+        // Écriture par PHP plutôt que par TCPDF (mode 'F' = die() si le dossier
+        // n'est pas inscriptible) : l'échec devient une exception consignée.
+        if (@file_put_contents($dir . $filename, $pdf->Output($filename, 'S')) === false) {
+            throw new PrestaShopException('Écriture impossible dans ' . $dir . ' (droits du dossier ?)');
+        }
 
         return $filename;
     }

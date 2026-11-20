@@ -11,6 +11,7 @@ Toutes les évolutions notables du module. Format inspiré de [Keep a Changelog]
 - **`RetractationWorkflow::close()`** pour les modules tiers (Régie) : même geste que le back-office, code d'erreur `note_invalid` pour une note refusée. `RetractationWorkflow::API_VERSION` passe à 2.
 
 ### Corrigé
+- **Plus de message d'erreur au client quand sa demande est bien enregistrée.** Si le serveur ne pouvait pas écrire l'accusé de réception PDF (droits du dossier `pdf/` du module), la génération du PDF coupait la réponse : le client lisait « Une erreur est survenue » alors que sa rétractation était enregistrée. Les étapes qui suivent l'enregistrement (retour natif, photos, accusé PDF, e-mails) ne peuvent plus interrompre la confirmation ; un échec est consigné dans Paramètres avancés > Logs avec sa cause. Même protection pour le bon de retour PDF côté back-office, et les réponses au navigateur ne sont plus faussées par un avertissement PHP affiché en mode debug.
 - **Statut à jour juste après un geste SAV.** Après un clic sur « Conforme », « Refuser », « Remboursée » ou « Classer sans suite », la fiche affichait encore l'ancien statut et ses boutons jusqu'au rechargement de la page, alors que le geste était bien enregistré.
 
 ## [1.6.3] — 2026-10-07

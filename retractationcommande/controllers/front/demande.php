@@ -33,6 +33,12 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
     public function postProcess()
     {
         $action = Tools::getValue('action');
+        if ($action === 'form' || $action === 'confirm') {
+            // Un avertissement PHP affiché avant le JSON (mode debug, PHP récent)
+            // rendrait la réponse illisible : la sortie parasite est jetée.
+            $this->rcObLevel = ob_get_level();
+            ob_start();
+        }
 
         switch ($action) {
             case 'form':
@@ -76,8 +82,45 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
 
     protected function ajaxFail($message)
     {
+        $this->jsonExit(['success' => false, 'message' => $message]);
+    }
+
+    /** @var int|null niveau de tampon avant ob_start() de postProcess() */
+    protected $rcObLevel;
+
+    protected function jsonExit(array $data)
+    {
+        if ($this->rcObLevel !== null) {
+            while (ob_get_level() > $this->rcObLevel) {
+                ob_end_clean();
+            }
+        }
         header('Content-Type: application/json');
-        die(json_encode(['success' => false, 'message' => $message]));
+        die(json_encode($data));
+    }
+
+    /**
+     * Étape qui suit l'enregistrement de la demande (retour natif, photos,
+     * accusé PDF, e-mails). La demande existe déjà : un échec ici ne doit pas
+     * faire croire au client que sa rétractation n'est pas prise en compte.
+     * L'erreur est consignée dans Paramètres avancés > Logs.
+     */
+    protected function runAfterSave($step, RetractationRequest $request, callable $fn)
+    {
+        try {
+            return $fn();
+        } catch (Throwable $e) {
+            PrestaShopLogger::addLog(
+                sprintf('Rétractation %s, étape « %s » : %s: %s (%s:%d)', $request->reference, $step, get_class($e), $e->getMessage(), basename($e->getFile()), $e->getLine()),
+                3,
+                null,
+                'RetractationRequest',
+                (int) $request->id,
+                true
+            );
+
+            return null;
+        }
     }
 
     /**
@@ -138,11 +181,10 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
             'rc_photos_max' => RetractationPhoto::MAX_FILES,
         ]);
 
-        header('Content-Type: application/json');
-        die(json_encode([
+        $this->jsonExit([
             'success' => true,
             'html' => $this->context->smarty->fetch('module:retractationcommande/views/templates/front/modal.tpl'),
-        ]));
+        ]);
     }
 
     /**
@@ -234,18 +276,24 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
 
         // Retour natif PrestaShop (SAV > Retours produits), créé après la
         // demande : un échec d'enregistrement ne laisse pas de retour orphelin.
-        if (Configuration::get('RETRACTATION_CREATE_ORDER_RETURN') && $request->createNativeOrderReturn($order, $selection)) {
-            $request->update();
+        if (Configuration::get('RETRACTATION_CREATE_ORDER_RETURN')) {
+            $this->runAfterSave('retour natif', $request, function () use ($request, $order, $selection) {
+                if ($request->createNativeOrderReturn($order, $selection)) {
+                    $request->update();
+                }
+            });
         }
 
         // Photos jointes par le client (facultatif, jamais bloquant) : validées
         // par le système natif PrestaShop puis re-encodées (purge tout payload).
         if (Configuration::get('RETRACTATION_ALLOW_PHOTOS')) {
-            $photos = RetractationPhoto::storeUploaded('rc_photos', (int) $request->id);
-            if ($photos) {
-                $request->photos = json_encode($photos, JSON_UNESCAPED_UNICODE);
-                $request->update();
-            }
+            $this->runAfterSave('photos', $request, function () use ($request) {
+                $photos = RetractationPhoto::storeUploaded('rc_photos', (int) $request->id);
+                if ($photos) {
+                    $request->photos = json_encode($photos, JSON_UNESCAPED_UNICODE);
+                    $request->update();
+                }
+            });
         }
 
         // Accusé de réception PDF (obligatoire : dépôt via le site, L221-21 al.3)
@@ -255,16 +303,22 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
         $rule = RetractationRules::forOrder($order);
         $pdfFilename = null;
         if ($rule['legal']) {
-            $pdfHtml = $this->renderAcknowledgmentHtml($order, $request, $eligibility, $selectedProducts, $isFullOrder);
-            $pdfRightsHtml = $this->context->smarty->fetch('module:retractationcommande/views/templates/front/pdf-droits.tpl');
-            $pdfFilename = RetractationPdf::generate($pdfHtml, (int) $request->id, $pdfRightsHtml);
-            if ($pdfFilename) {
-                $request->pdf_filename = $pdfFilename;
-                $request->update();
-            }
+            $pdfFilename = $this->runAfterSave('accusé PDF', $request, function () use ($order, $request, $eligibility, $selectedProducts, $isFullOrder) {
+                $pdfHtml = $this->renderAcknowledgmentHtml($order, $request, $eligibility, $selectedProducts, $isFullOrder);
+                $pdfRightsHtml = $this->context->smarty->fetch('module:retractationcommande/views/templates/front/pdf-droits.tpl');
+                $filename = RetractationPdf::generate($pdfHtml, (int) $request->id, $pdfRightsHtml);
+                if ($filename) {
+                    $request->pdf_filename = $filename;
+                    $request->update();
+                }
+
+                return $filename;
+            });
         }
 
-        $this->sendEmails($order, $request, $pdfFilename, $selectedProducts, $rule['legal']);
+        $this->runAfterSave('e-mails', $request, function () use ($order, $request, $pdfFilename, $selectedProducts, $rule) {
+            $this->sendEmails($order, $request, $pdfFilename, $selectedProducts, $rule['legal']);
+        });
 
         if (!$rule['legal']) {
             $successMessage = $this->module->l('Votre demande de retour a bien été enregistrée sous la référence %s. Une confirmation vous a été envoyée par email. Notre service client va vérifier votre demande et vous transmettre la procédure de retour.', 'demande');
@@ -276,8 +330,7 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
             $successMessage = $this->module->l('Votre rétractation a bien été enregistrée sous la référence %s. Un accusé de réception vous a été envoyé par email. Votre commande n\'ayant pas encore été expédiée, aucun retour de produit ne sera nécessaire : après vérification, l\'expédition sera annulée et vous serez remboursé(e).', 'demande');
         }
 
-        header('Content-Type: application/json');
-        die(json_encode([
+        $this->jsonExit([
             'success' => true,
             'message' => sprintf($successMessage, $request->reference),
             'pdf_url' => $pdfFilename ? $this->context->link->getModuleLink('retractationcommande', 'demande', [
@@ -285,7 +338,7 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
                 'id_order' => (int) $order->id,
                 'rtoken' => $this->module->getOrderToken($order),
             ]) : null,
-        ]));
+        ]);
     }
 
     /**
