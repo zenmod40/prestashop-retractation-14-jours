@@ -18,6 +18,12 @@ if (!defined('_PS_VERSION_')) {
 
 function upgrade_module_1_7_1($module)
 {
+    // Montée depuis 1.0 à 1.3 : colonnes jamais créées (shipping_phase…),
+    // tout dépôt échouait. Idempotent.
+    if (!$module->migrateDbColumns()) {
+        return false;
+    }
+
     // Bon de retour vierge (nouveauté 1.7.1), proposé par défaut.
     if (!Configuration::hasKey('RETRACTATION_BLANK_SLIP')) {
         Configuration::updateValue('RETRACTATION_BLANK_SLIP', 1);

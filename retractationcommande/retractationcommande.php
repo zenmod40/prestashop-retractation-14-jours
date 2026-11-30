@@ -224,7 +224,7 @@ class RetractationCommande extends Module
      * Ajoute les colonnes manquantes si la table provient d'une version
      * antérieure du module (la table est conservée à la désinstallation).
      */
-    protected function migrateDbColumns()
+    public function migrateDbColumns()
     {
         $columns = Db::getInstance()->executeS('SHOW COLUMNS FROM `' . _DB_PREFIX_ . 'retractation_request`');
         $existing = array_column($columns ?: [], 'Field');
