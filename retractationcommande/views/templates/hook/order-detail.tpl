@@ -24,7 +24,7 @@
     {if $retractation_eligible}
       <p>
         {if $retractation_legal}
-          {l s='Vous disposez d\'un délai légal de 14 jours pour vous rétracter' mod='retractationcommande'}
+          {l s='Vous disposez d\'un délai de %d jours pour vous rétracter' sprintf=[$retractation_days] mod='retractationcommande'}
         {else}
           {l s='Vous pouvez demander un retour sous' mod='retractationcommande'} {$retractation_days} {l s='jours' mod='retractationcommande'}
         {/if}

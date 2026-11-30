@@ -17,11 +17,12 @@
       <p>De conformidad con el artículo L221-21 del Código de Consumo francés, acusamos recibo de su solicitud de desistimiento <strong>{request_ref}</strong> relativa al pedido <strong>{order_ref}</strong> del {order_date}.</p>
       <table cellpadding="6" style="border-collapse: collapse; width: 100%; font-size: 13px;">
         <tr><td style="border: 1px solid #e0e0e0;"><strong>Pedido</strong></td><td style="border: 1px solid #e0e0e0;">{order_ref}</td></tr>
-        <tr><td style="border: 1px solid #e0e0e0;"><strong>Entregado el</strong></td><td style="border: 1px solid #e0e0e0;">{delivery_date}</td></tr>
+        <tr><td style="border: 1px solid #e0e0e0;"><strong>Solicitud recibida el</strong></td><td style="border: 1px solid #e0e0e0;">{request_date}</td></tr>
+        <tr><td style="border: 1px solid #e0e0e0;"><strong>Entrega</strong></td><td style="border: 1px solid #e0e0e0;">{delivery_date}</td></tr>
         <tr><td style="border: 1px solid #e0e0e0;"><strong>Plazo legal</strong></td><td style="border: 1px solid #e0e0e0;">{deadline}</td></tr>
         <tr><td style="border: 1px solid #e0e0e0;"><strong>Productos</strong></td><td style="border: 1px solid #e0e0e0;">{products}</td></tr>
       </table>
-      <p>Su acuse de recibo en formato PDF se adjunta a este correo. Consérvelo.</p>
+      <p>{pdf_note}</p>
       <p>{next_steps}</p>
       <p>Atentamente,<br>{shop_name}</p>
     </td>

@@ -82,6 +82,27 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
     }
 
     /**
+     * Motif précis d'une commande inéligible, pour le client.
+     */
+    protected function ineligibleMessage($reason)
+    {
+        switch ($reason) {
+            case 'deadline_passed':
+                return $this->module->l('Le délai de rétractation de cette commande est expiré.', 'demande');
+            case 'nothing_returnable':
+                return $this->module->l('Tous les produits de cette commande font déjà l\'objet d\'une demande en cours.', 'demande');
+            case 'not_delivered':
+                return $this->module->l('Cette commande n\'est pas encore livrée : vous pourrez faire votre demande dès sa réception.', 'demande');
+            case 'all_products_excluded':
+                return $this->module->l('Les produits de cette commande ne peuvent pas faire l\'objet d\'une demande de retour en ligne. Pour toute question, contactez notre service client.', 'demande');
+            case 'order_state':
+                return $this->module->l('Cette commande ne peut pas faire l\'objet d\'une demande en ligne (commande annulée, remboursée ou en erreur). Pour toute question, contactez notre service client.', 'demande');
+            default:
+                return $this->module->l('Cette commande n\'est pas éligible à une demande en ligne. Pour toute question, contactez notre service client.', 'demande');
+        }
+    }
+
+    /**
      * Client titulaire de la commande (connecté ou invité).
      */
     protected function getOrderCustomer(Order $order)
@@ -197,15 +218,12 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
     protected function processForm()
     {
         $order = $this->loadOrderOrFail();
-        // Éligibilité et quantités restantes lues sous verrou, jusqu'à la
-        // création du retour natif qui les consomme.
-        $this->lockOrder($order);
         $eligibility = RetractationRequest::getOrderEligibility($order);
         if ($eligibility['reason'] === 'claimed') {
             $this->ajaxFail($this->module->l('La rétractation de cette commande se fait auprès du vendeur : utilisez le lien de votre e-mail de confirmation de commande.', 'demande'));
         }
         if (!$eligibility['eligible']) {
-            $this->ajaxFail($this->module->l('Cette commande n\'est plus éligible à la rétractation (délai légal expiré ou produits déjà en cours de rétractation).', 'demande'));
+            $this->ajaxFail($this->ineligibleMessage($eligibility['reason']));
         }
 
         $customer = $this->getOrderCustomer($order);
@@ -222,6 +240,11 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
             'rc_phase' => $eligibility['shipping_phase'],
             'rc_deadline_text' => $eligibility['deadline_text'],
             'rc_products' => $this->getReturnableProducts($order, $eligibility['remaining']),
+            // Produits visés par une exclusion configurée (L221-28) : signalés,
+            // pas retirés, le SAV vérifie (descellement, personnalisation…).
+            'rc_excluded_ids' => array_map(function ($p) {
+                return (int) $p['id_order_detail'];
+            }, $eligibility['excluded_products']),
             'rc_customer' => $customer,
             'rc_address' => Validate::isLoadedObject($address) ? $address : $invoiceAddress,
             'rc_shop_name' => Configuration::get('PS_SHOP_NAME'),
@@ -248,12 +271,15 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
     protected function processConfirm()
     {
         $order = $this->loadOrderOrFail();
+        // Éligibilité et quantités restantes lues sous verrou, jusqu'à la
+        // création du retour natif qui les consomme.
+        $this->lockOrder($order);
         $eligibility = RetractationRequest::getOrderEligibility($order);
         if ($eligibility['reason'] === 'claimed') {
             $this->ajaxFail($this->module->l('La rétractation de cette commande se fait auprès du vendeur : utilisez le lien de votre e-mail de confirmation de commande.', 'demande'));
         }
         if (!$eligibility['eligible']) {
-            $this->ajaxFail($this->module->l('Cette commande n\'est plus éligible à la rétractation (délai légal expiré ou produits déjà en cours de rétractation).', 'demande'));
+            $this->ajaxFail($this->ineligibleMessage($eligibility['reason']));
         }
 
         // RC-01 : le motif est du texte brut (recopié dans le retour natif).
@@ -376,8 +402,8 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
             });
         }
 
-        $this->runAfterSave('e-mails', $request, function () use ($order, $request, $pdfFilename, $selectedProducts, $rule) {
-            $this->sendEmails($order, $request, $pdfFilename, $selectedProducts, $rule['legal']);
+        $mailSent = (bool) $this->runAfterSave('e-mails', $request, function () use ($order, $request, $pdfFilename, $selectedProducts, $rule) {
+            return $this->sendEmails($order, $request, $pdfFilename, $selectedProducts, $rule['legal']);
         });
 
         if (!$rule['legal']) {
@@ -387,9 +413,15 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
         } elseif ($phase === 'shipped') {
             $successMessage = $this->module->l('Votre rétractation a bien été enregistrée sous la référence %s. Un accusé de réception vous a été envoyé par email. Votre commande étant déjà expédiée, vous pouvez refuser le colis à sa présentation ou, si vous le recevez, suivre la procédure de retour que notre service client va vous transmettre.', 'demande');
         } else {
-            $successMessage = $this->module->l('Votre rétractation a bien été enregistrée sous la référence %s. Un accusé de réception vous a été envoyé par email. Votre commande n\'ayant pas encore été expédiée, aucun retour de produit ne sera nécessaire : après vérification, l\'expédition sera annulée et vous serez remboursé(e).', 'demande');
+            $successMessage = $this->module->l('Votre rétractation a bien été enregistrée sous la référence %s. Un accusé de réception vous a été envoyé par email. Votre commande n\'ayant pas encore été expédiée, aucun retour de produit ne sera nécessaire : après vérification, l\'expédition sera annulée et vous serez remboursé(e). Si vous avez déjà reçu votre commande, notre service client vous transmettra la procédure de retour.', 'demande');
         }
 
+        // L'accusé n'est annoncé « envoyé » que si Mail::Send l'a accepté.
+        if (!$mailSent) {
+            $successMessage = $rule['legal']
+                ? $this->module->l('Votre rétractation a bien été enregistrée sous la référence %s. L\'e-mail d\'accusé de réception n\'a pas pu être envoyé pour le moment : conservez cette référence et téléchargez votre accusé de réception ci-dessous. Notre service client reviendra vers vous.', 'demande')
+                : $this->module->l('Votre demande de retour a bien été enregistrée sous la référence %s. L\'e-mail de confirmation n\'a pas pu être envoyé pour le moment : conservez cette référence. Notre service client reviendra vers vous.', 'demande');
+        }
         $successMessage = sprintf($successMessage, $request->reference);
         if (RetractationPhoto::$lastSkipped > 0) {
             $successMessage .= ' ' . sprintf($this->module->l('%d photo(s) n\'ont pas pu être jointe(s) (format ou poids non accepté) : vous pourrez les transmettre au service client.', 'demande'), RetractationPhoto::$lastSkipped);
@@ -424,7 +456,7 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
      */
     protected function getReturnAddress()
     {
-        return trim((string) Configuration::get('RETRACTATION_RETURN_ADDRESS'));
+        return RetractationRequest::getReturnAddress();
     }
 
     /**
@@ -454,9 +486,18 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
             $productsTotal += (float) $product['total_tax_incl'];
         }
         $shipping = (float) $order->total_shipping_tax_incl;
-        // Rétractation totale : remboursement intégral, livraison standard incluse.
-        // Partielle : frais de livraison remboursés au prorata (estimation SAV).
-        $refundTotal = $isFullOrder ? $productsTotal + $shipping : $productsTotal;
+        $paid = (float) $order->total_paid_tax_incl;
+        // Sommes réellement versées (L221-24), bons de réduction et livraison
+        // offerte déduits. Totale : le total payé. Partielle : produits moins
+        // leur part des réductions ; la livraison au prorata reste au SAV.
+        if ($isFullOrder) {
+            $refundTotal = $paid;
+        } else {
+            $base = (float) $order->total_products_wt + $shipping;
+            $discountShare = $base > 0 ? $productsTotal * (float) $order->total_discounts_tax_incl / $base : 0.0;
+            $refundTotal = min($paid, max(0.0, $productsTotal - $discountShare));
+        }
+        $discountLine = $productsTotal + ($isFullOrder ? $shipping : 0.0) - $refundTotal;
 
         foreach ($selectedProducts as &$product) {
             $product['unit_price_formatted'] = RetractationRequest::formatPrice((float) $product['unit_price_tax_incl'], $currency);
@@ -466,13 +507,14 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
 
         $this->context->smarty->assign([
             'rc_request_ref' => $request->reference,
-            'rc_request_date' => Tools::displayDate(date('Y-m-d H:i:s'), true),
+            'rc_request_date' => RetractationRequest::displayDateTime(date('Y-m-d H:i:s')),
             'rc_is_delivered' => (bool) $eligibility['delivered'],
             'rc_phase' => $eligibility['shipping_phase'],
             'rc_is_full_order' => $isFullOrder,
             'rc_products_total' => RetractationRequest::formatPrice($productsTotal, $currency),
             'rc_shipping_total' => RetractationRequest::formatPrice($shipping, $currency),
             'rc_refund_total' => RetractationRequest::formatPrice($refundTotal, $currency),
+            'rc_discount_total' => $discountLine > 0.005 ? RetractationRequest::formatPrice(-$discountLine, $currency) : '',
             'rc_currency' => $currency,
             'rc_order' => $order,
             'rc_order_date' => Tools::displayDate($order->date_add),
@@ -481,6 +523,7 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
             'rc_customer' => $this->getOrderCustomer($order),
             'rc_address' => $address,
             'rc_message' => $request->message,
+            'rc_delay_days' => (int) RetractationDelai::getDelaiJours(),
             // Échappés ici : en front, |escape:'html' ne fait rien quand
             // l'échappement automatique est actif, et nofilter le coupe.
             'rc_message_html' => nl2br(htmlspecialchars((string) $request->message, ENT_QUOTES, 'UTF-8')),
@@ -525,13 +568,13 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
             $nextSteps = $this->module->l('Notre service client va vérifier votre demande selon nos conditions de retour. Si elle est acceptée, la procédure de retour vous sera transmise par email. Merci de ne pas renvoyer le produit avant de l\'avoir reçue.', 'demande');
             $savChecklist = $this->module->l('RETOUR COMMERCIAL (règles du groupe client) — à vérifier selon vos conditions de retour, pas selon le droit de rétractation.', 'demande');
         } elseif ($phase === 'delivered') {
-            $nextSteps = $this->module->l('Notre service client va vérifier l\'éligibilité de votre demande (délai légal de 14 jours, exclusions de l\'article L221-28). Si elle est conforme, la procédure de retour vous sera transmise par email, puis le remboursement interviendra au plus tard 14 jours après récupération du bien ou réception de la preuve d\'expédition. Merci de ne pas renvoyer le produit avant d\'avoir reçu la procédure de retour.', 'demande');
-            $savChecklist = $this->module->l('À vérifier : délai de 14 jours, exclusions légales (art. L221-28), produits déjà retournés.', 'demande');
+            $nextSteps = sprintf($this->module->l('Notre service client va vérifier l\'éligibilité de votre demande (délai de rétractation de %d jours, exclusions de l\'article L221-28). Si elle est conforme, la procédure de retour vous sera transmise par email, puis le remboursement interviendra au plus tard 14 jours après réception de votre rétractation (il peut être différé jusqu\'à la récupération du bien ou à la preuve de son expédition, la première de ces dates étant retenue). Merci de ne pas renvoyer le produit avant d\'avoir reçu la procédure de retour.', 'demande'), (int) RetractationDelai::getDelaiJours());
+            $savChecklist = sprintf($this->module->l('À vérifier : délai de %d jours, exclusions légales (art. L221-28), produits déjà retournés.', 'demande'), (int) RetractationDelai::getDelaiJours());
         } elseif ($phase === 'shipped') {
-            $nextSteps = $this->module->l('Votre commande est déjà expédiée et en cours d\'acheminement. Vous pouvez refuser le colis à sa présentation ; si vous le recevez, ne l\'ouvrez pas et attendez la procédure de retour que notre service client vous transmettra après vérification. Le remboursement interviendra au plus tard 14 jours après récupération du bien ou réception de la preuve de son renvoi.', 'demande');
-            $savChecklist = $this->module->l('COMMANDE EXPÉDIÉE (en transit) — le colis est parti : prévoir un refus de colis ou un retour. À vérifier : exclusions légales (art. L221-28). Le délai de 14 jours ne démarrera qu\'à la livraison.', 'demande');
+            $nextSteps = $this->module->l('Votre commande est déjà expédiée et en cours d\'acheminement. Vous pouvez refuser le colis à sa présentation ; si vous le recevez, ne l\'ouvrez pas et attendez la procédure de retour que notre service client vous transmettra après vérification. Le remboursement interviendra au plus tard 14 jours après réception de votre rétractation (il peut être différé jusqu\'à la récupération du bien ou à la preuve de son expédition, la première de ces dates étant retenue).', 'demande');
+            $savChecklist = $this->module->l('COMMANDE EXPÉDIÉE (en transit) — le colis est parti : prévoir un refus de colis ou un retour. À vérifier : exclusions légales (art. L221-28). Le délai de rétractation ne démarrera qu\'à la livraison.', 'demande');
         } else {
-            $nextSteps = $this->module->l('Votre commande n\'ayant pas encore été expédiée, aucun retour de produit ne sera nécessaire. Après vérification de votre demande par notre service client, l\'expédition sera annulée et la totalité des sommes versées vous sera remboursée au plus tard 14 jours après votre demande, par le même moyen de paiement (art. L221-24).', 'demande');
+            $nextSteps = $this->module->l('Votre commande n\'ayant pas encore été expédiée, aucun retour de produit ne sera nécessaire. Après vérification de votre demande par notre service client, l\'expédition sera annulée et la totalité des sommes versées vous sera remboursée au plus tard 14 jours après votre demande, par le même moyen de paiement (art. L221-24). Si vous avez déjà reçu votre commande, notre service client vous transmettra la procédure de retour.', 'demande');
             $savChecklist = $this->module->l('COMMANDE NON EXPÉDIÉE — annulation avant expédition : aucun retour produit attendu. À vérifier : exclusions légales (art. L221-28). Pensez à bloquer l\'expédition avant validation.', 'demande');
         }
         $delivered = ($phase === 'delivered');
@@ -553,6 +596,11 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
             '{next_steps}' => $nextSteps,
             '{sav_checklist}' => $savChecklist,
             '{products}' => implode('<br>', array_map('htmlspecialchars', $productLines)),
+            '{products_txt}' => implode("\n", $productLines),
+            // Date et heure du dépôt : l'accusé doit reprendre le moment de la
+            // rétractation (directive 2023/2673, art. 11 bis).
+            '{request_date}' => RetractationRequest::displayDateTime($request->date_add ?: date('Y-m-d H:i:s')),
+
             '{message}' => $request->message ? nl2br(htmlspecialchars($request->message)) : '-',
             '{shop_name}' => Configuration::get('PS_SHOP_NAME'),
         ];
@@ -576,7 +624,20 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
                 . '<p>' . $nextSteps . '</p>';
         }
         $idLang = RetractationCommande::getMailLangId((int) $order->id_lang, $template);
-        Mail::Send(
+        // Phrase sur le PDF joint, dans la langue de l'e-mail, seulement s'il est joint.
+        $pdfNotes = [
+            'fr' => 'Votre accusé de réception au format PDF est joint à cet email. Conservez-le.',
+            'en' => 'Your acknowledgment of receipt (PDF) is attached to this email. Please keep it.',
+            'de' => 'Ihre Empfangsbestätigung im PDF-Format ist dieser E-Mail beigefügt. Bitte bewahren Sie sie auf.',
+            'es' => 'Su acuse de recibo en formato PDF se adjunta a este correo. Consérvelo.',
+            'it' => 'La Sua conferma di ricezione in formato PDF è allegata a questa e-mail. La conservi.',
+            'nl' => 'Uw ontvangstbevestiging in pdf-formaat is bij deze e-mail gevoegd. Bewaar deze.',
+            'pl' => 'Twoje potwierdzenie odbioru w formacie PDF jest załączone do tej wiadomości. Zachowaj je.',
+            'pt' => 'O seu aviso de receção em formato PDF segue em anexo a este e-mail. Conserve-o.',
+        ];
+        $iso = (string) Language::getIsoById($idLang);
+        $vars['{pdf_note}'] = $attachment ? (isset($pdfNotes[$iso]) ? $pdfNotes[$iso] : $pdfNotes['en']) : '';
+        $sent = Mail::Send(
             $idLang,
             $template,
             $subject . ' - ' . $order->reference,
@@ -613,6 +674,8 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
                 (int) $order->id_shop
             );
         }
+
+        return (bool) $sent;
     }
 
     /**

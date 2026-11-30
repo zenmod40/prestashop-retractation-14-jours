@@ -7,12 +7,12 @@
 
 <h3 style="font-size: 11pt;">{l s='Le délai' mod='retractationcommande'}</h3>
 <p style="font-size: 9.5pt;">
-  {l s='Vous disposez d\'un délai de 14 jours pour vous rétracter, sans avoir à motiver votre décision (art. L221-18 du Code de la consommation). Le décompte commence le lendemain de la livraison du bien (ou de la conclusion du contrat pour une prestation de services). Si le délai expire un samedi, un dimanche ou un jour férié, il est prolongé jusqu\'au premier jour ouvrable suivant.' mod='retractationcommande'}
+  {l s='Vous disposez d\'un délai de %d jours pour vous rétracter, sans avoir à motiver votre décision (art. L221-18 du Code de la consommation). Le décompte commence le lendemain de la livraison du bien (ou de la conclusion du contrat pour une prestation de services). Si le délai expire un samedi, un dimanche ou un jour férié, il est prolongé jusqu\'au premier jour ouvrable suivant.' sprintf=[$rc_delay_days] mod='retractationcommande'}
 </p>
 
 <h3 style="font-size: 11pt;">{l s='Le remboursement' mod='retractationcommande'}</h3>
 <p style="font-size: 9.5pt;">
-  {l s='Le remboursement porte sur la totalité des sommes versées, y compris les frais de livraison standard (au prorata en cas de rétractation partielle). Il intervient au plus tard 14 jours après récupération du bien ou réception de la preuve de son expédition, par le même moyen de paiement que celui utilisé lors de la commande (art. L221-24). Les frais directs de renvoi du bien restent à votre charge (art. L221-23).' mod='retractationcommande'}
+  {l s='Le remboursement porte sur la totalité des sommes versées, y compris les frais de livraison standard (au prorata en cas de rétractation partielle). Il intervient au plus tard 14 jours après réception de votre rétractation (il peut être différé jusqu\'à la récupération du bien ou à la preuve de son expédition, la première de ces dates étant retenue), par le même moyen de paiement que celui utilisé lors de la commande (art. L221-24). Les frais directs de renvoi du bien restent à votre charge (art. L221-23).' mod='retractationcommande'}
 </p>
 
 <h3 style="font-size: 11pt;">{l s='Les exceptions (art. L221-28)' mod='retractationcommande'}</h3>
@@ -31,11 +31,11 @@
 <h3 style="font-size: 11pt;">{l s='La suite de votre demande' mod='retractationcommande'}</h3>
 <p style="font-size: 9.5pt;">
   {if $rc_phase == 'delivered'}
-    {l s='Notre service client vérifie votre demande puis vous adresse la procédure de retour par email. Merci de ne pas renvoyer le(s) produit(s) avant de l\'avoir reçue, et de retourner les biens complets, dans leur état d\'origine.' mod='retractationcommande'}
+    {l s='Notre service client vérifie votre demande puis vous adresse la procédure de retour par email. Merci de ne pas renvoyer le(s) produit(s) avant de l\'avoir reçue.' mod='retractationcommande'}
   {elseif $rc_phase == 'shipped'}
-    {l s='Commande déjà expédiée : vous pouvez refuser le colis à sa présentation. Si vous le recevez, ne l\'ouvrez pas et suivez la procédure de retour que notre service client vous transmettra. Retournez les biens complets, dans leur état d\'origine.' mod='retractationcommande'}
+    {l s='Commande déjà expédiée : vous pouvez refuser le colis à sa présentation. Si vous le recevez, ne l\'ouvrez pas et suivez la procédure de retour que notre service client vous transmettra.' mod='retractationcommande'}
   {else}
-    {l s='Commande non expédiée : aucun retour de produit ne sera nécessaire. Notre service client vérifie votre demande, annule l\'expédition et procède au remboursement.' mod='retractationcommande'}
+    {l s='Commande non expédiée au moment de votre demande : aucun retour de produit ne sera nécessaire. Notre service client vérifie votre demande, annule l\'expédition et procède au remboursement. Si vous avez déjà reçu votre commande, notre service client vous transmettra la procédure de retour.' mod='retractationcommande'}
   {/if}
 </p>
 

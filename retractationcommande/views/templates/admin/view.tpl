@@ -31,7 +31,7 @@
           <td>
             {if $rc_request->legal_deadline}
               {$rc_request->legal_deadline}
-              <br><small class="text-muted">14 jours à compter du lendemain de la livraison, prolongée au 1er jour ouvrable si échéance un samedi, dimanche ou jour férié (art. L221-18 C. conso).</small>
+              <br><small class="text-muted">{$rc_delay_days|intval} jours à compter du lendemain de la livraison, prolongée au 1er jour ouvrable si échéance un samedi, dimanche ou jour férié (art. L221-18 C. conso).</small>
             {else}
               <em>non applicable (commande non livrée — droit ouvert dès la conclusion du contrat)</em>
             {/if}
@@ -179,11 +179,11 @@
   </table>
 
   <div class="alert alert-info" style="margin-top: 20px;">
-    <strong>Points de contrôle SAV :</strong> respect du délai de 14 jours, exclusions légales
+    <strong>Points de contrôle SAV :</strong> respect du délai de {$rc_delay_days|intval} jours, exclusions légales
     (sur mesure / personnalisé, périssable, descellé pour hygiène, contenu numérique…
     art. L221-28 C. conso), produits déjà retournés. Le remboursement intégral (produit + livraison
-    standard) doit intervenir au plus tard 14 jours après récupération du bien ou preuve d'expédition
-    (art. L221-24).
+    standard) doit intervenir au plus tard 14 jours après la date de la demande ; il peut être différé jusqu'à la
+    récupération du bien ou la preuve de son expédition par le client, la première de ces dates étant retenue (art. L221-24).
   </div>
 
   {if $rc_request->status == 'pending'}

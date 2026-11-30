@@ -105,7 +105,7 @@ class RetractationRules
         if ($rule['form_title'] === '') {
             $rule['form_title'] = $rule['link_label'] !== ''
                 ? $rule['link_label']
-                : Context::getContext()->getTranslator()->trans('Retour de commande', [], 'Modules.Retractationcommande.Shop');
+                : RetractationRequest::moduleL('Retour de commande');
         }
 
         return self::$cache[$idGroup] = $rule;

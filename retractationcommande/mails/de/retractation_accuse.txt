@@ -5,10 +5,14 @@ Hallo {firstname} {lastname},
 Gemäß Artikel L221-21 des französischen Verbrauchergesetzbuchs bestätigen wir den Eingang Ihres Widerrufsantrags {request_ref} zur Bestellung {order_ref} vom {order_date}.
 
 Bestellung : {order_ref}
-Geliefert am : {delivery_date}
+Antrag eingegangen am : {request_date}
+Lieferung : {delivery_date}
 Gesetzliche Frist : {deadline}
 
-Ihre Empfangsbestätigung im PDF-Format ist dieser E-Mail beigefügt. Bitte bewahren Sie sie auf.
+Produkte:
+{products_txt}
+
+{pdf_note}
 
 {next_steps}
 

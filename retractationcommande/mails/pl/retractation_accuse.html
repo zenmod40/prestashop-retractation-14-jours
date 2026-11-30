@@ -17,11 +17,12 @@
       <p>Zgodnie z artykułem L221-21 francuskiego Kodeksu konsumenckiego potwierdzamy odbiór Twojego wniosku o odstąpienie <strong>{request_ref}</strong> dotyczącego zamówienia <strong>{order_ref}</strong> z dnia {order_date}.</p>
       <table cellpadding="6" style="border-collapse: collapse; width: 100%; font-size: 13px;">
         <tr><td style="border: 1px solid #e0e0e0;"><strong>Zamówienie</strong></td><td style="border: 1px solid #e0e0e0;">{order_ref}</td></tr>
-        <tr><td style="border: 1px solid #e0e0e0;"><strong>Dostarczono dnia</strong></td><td style="border: 1px solid #e0e0e0;">{delivery_date}</td></tr>
+        <tr><td style="border: 1px solid #e0e0e0;"><strong>Wniosek otrzymano dnia</strong></td><td style="border: 1px solid #e0e0e0;">{request_date}</td></tr>
+        <tr><td style="border: 1px solid #e0e0e0;"><strong>Dostawa</strong></td><td style="border: 1px solid #e0e0e0;">{delivery_date}</td></tr>
         <tr><td style="border: 1px solid #e0e0e0;"><strong>Termin ustawowy</strong></td><td style="border: 1px solid #e0e0e0;">{deadline}</td></tr>
         <tr><td style="border: 1px solid #e0e0e0;"><strong>Produkty</strong></td><td style="border: 1px solid #e0e0e0;">{products}</td></tr>
       </table>
-      <p>Twoje potwierdzenie odbioru w formacie PDF jest załączone do tej wiadomości. Zachowaj je.</p>
+      <p>{pdf_note}</p>
       <p>{next_steps}</p>
       <p>Z poważaniem,<br>{shop_name}</p>
     </td>

@@ -7,10 +7,14 @@ receipt of your withdrawal request {request_ref} regarding order {order_ref}
 placed on {order_date}.
 
 Order: {order_ref}
-Delivered on: {delivery_date}
+Request received on: {request_date}
+Delivery: {delivery_date}
 Legal deadline: {deadline}
 
-Your acknowledgment of receipt (PDF) is attached to this email. Please keep it.
+Products:
+{products_txt}
+
+{pdf_note}
 
 {next_steps}
 

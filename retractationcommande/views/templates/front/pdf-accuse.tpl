@@ -108,6 +108,12 @@
       <td align="right">{$rc_shipping_total}</td>
     </tr>
   {/if}
+  {if $rc_discount_total}
+    <tr>
+      <td colspan="4" align="right">{l s='Réductions de la commande (au prorata)' mod='retractationcommande'}</td>
+      <td align="right">{$rc_discount_total}</td>
+    </tr>
+  {/if}
   <tr style="background-color: #f0f0f0;">
     <td colspan="4" align="right"><strong>{l s='Montant à rembourser (estimation)' mod='retractationcommande'}</strong></td>
     <td align="right"><strong>{$rc_refund_total}</strong></td>
@@ -127,11 +133,11 @@
 <h3 style="font-size: 11pt;">{l s='Suite de la procédure' mod='retractationcommande'}</h3>
 <p style="font-size: 9.5pt;">
   {if $rc_phase == 'delivered'}
-    {l s='Votre demande va être vérifiée par notre service client (respect du délai légal, exclusions prévues à l\'article L221-28 du Code de la consommation). Si elle est conforme, la procédure de retour vous sera transmise par email. Merci de ne pas renvoyer le(s) produit(s) avant de l\'avoir reçue. Le remboursement interviendra au plus tard 14 jours après récupération du bien ou réception de la preuve d\'expédition, par le même moyen de paiement que celui utilisé lors de la commande (art. L221-24). Les frais directs de renvoi restent à votre charge (art. L221-23).' mod='retractationcommande'}
+    {l s='Votre demande va être vérifiée par notre service client (respect du délai légal, exclusions prévues à l\'article L221-28 du Code de la consommation). Si elle est conforme, la procédure de retour vous sera transmise par email. Merci de ne pas renvoyer le(s) produit(s) avant de l\'avoir reçue. Le remboursement interviendra au plus tard 14 jours après réception de votre rétractation (il peut être différé jusqu\'à la récupération du bien ou à la preuve de son expédition, la première de ces dates étant retenue), par le même moyen de paiement que celui utilisé lors de la commande (art. L221-24). Les frais directs de renvoi restent à votre charge (art. L221-23).' mod='retractationcommande'}
   {elseif $rc_phase == 'shipped'}
-    {l s='Votre commande étant déjà expédiée au moment de votre demande, vous pouvez refuser le colis à sa présentation ou, si vous le recevez, suivre la procédure de retour que notre service client vous transmettra après vérification (exclusions prévues à l\'article L221-28 du Code de la consommation). Le remboursement interviendra au plus tard 14 jours après récupération du bien ou réception de la preuve de son renvoi, par le même moyen de paiement que celui utilisé lors de la commande (art. L221-24). Les frais directs de renvoi restent à votre charge (art. L221-23).' mod='retractationcommande'}
+    {l s='Votre commande étant déjà expédiée au moment de votre demande, vous pouvez refuser le colis à sa présentation ou, si vous le recevez, suivre la procédure de retour que notre service client vous transmettra après vérification (exclusions prévues à l\'article L221-28 du Code de la consommation). Le remboursement interviendra au plus tard 14 jours après réception de votre rétractation (il peut être différé jusqu\'à la récupération du bien ou à la preuve de son expédition, la première de ces dates étant retenue), par le même moyen de paiement que celui utilisé lors de la commande (art. L221-24). Les frais directs de renvoi restent à votre charge (art. L221-23).' mod='retractationcommande'}
   {else}
-    {l s='Votre commande n\'ayant pas encore été expédiée au moment de votre demande, aucun retour de produit ne sera nécessaire. Après vérification par notre service client (exclusions prévues à l\'article L221-28 du Code de la consommation), l\'expédition sera annulée et la totalité des sommes versées vous sera remboursée au plus tard 14 jours après votre demande, par le même moyen de paiement que celui utilisé lors de la commande (art. L221-24).' mod='retractationcommande'}
+    {l s='Votre commande n\'ayant pas encore été expédiée au moment de votre demande, aucun retour de produit ne sera nécessaire. Après vérification par notre service client (exclusions prévues à l\'article L221-28 du Code de la consommation), l\'expédition sera annulée et la totalité des sommes versées vous sera remboursée au plus tard 14 jours après votre demande, par le même moyen de paiement que celui utilisé lors de la commande (art. L221-24). Si vous avez déjà reçu votre commande, notre service client vous transmettra la procédure de retour.' mod='retractationcommande'}
   {/if}
 </p>
 

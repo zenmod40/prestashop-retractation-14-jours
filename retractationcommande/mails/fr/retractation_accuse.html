@@ -21,13 +21,12 @@
       </p>
       <table cellpadding="6" style="border-collapse: collapse; width: 100%; font-size: 13px;">
         <tr><td style="border: 1px solid #e0e0e0;"><strong>Commande</strong></td><td style="border: 1px solid #e0e0e0;">{order_ref}</td></tr>
-        <tr><td style="border: 1px solid #e0e0e0;"><strong>Livrée le</strong></td><td style="border: 1px solid #e0e0e0;">{delivery_date}</td></tr>
+        <tr><td style="border: 1px solid #e0e0e0;"><strong>Demande reçue le</strong></td><td style="border: 1px solid #e0e0e0;">{request_date}</td></tr>
+        <tr><td style="border: 1px solid #e0e0e0;"><strong>Livraison</strong></td><td style="border: 1px solid #e0e0e0;">{delivery_date}</td></tr>
         <tr><td style="border: 1px solid #e0e0e0;"><strong>Date limite légale</strong></td><td style="border: 1px solid #e0e0e0;">{deadline}</td></tr>
         <tr><td style="border: 1px solid #e0e0e0;"><strong>Produits</strong></td><td style="border: 1px solid #e0e0e0;">{products}</td></tr>
       </table>
-      <p>
-        Votre accusé de réception au format PDF est joint à cet email. Conservez-le.
-      </p>
+      <p>{pdf_note}</p>
       <p>{next_steps}</p>
       <p>Cordialement,<br>{shop_name}</p>
     </td>

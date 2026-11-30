@@ -274,13 +274,14 @@ class RetractationCommande extends Module
     protected function getDefaultProcedureText()
     {
         return '<p>Votre demande de rétractation a été validée. Merci de nous retourner le(s) produit(s) '
-            . 'dans leur état d\'origine, complet(s) (accessoires, notices, emballage), sous 14 jours, à l\'adresse suivante :</p>'
+            . 'complet(s) (accessoires, notices), dans les 14 jours suivant votre rétractation, à l\'adresse suivante :</p>'
             . '<p><strong>' . Configuration::get('PS_SHOP_NAME') . '</strong><br>'
             . trim((string) Configuration::get('PS_SHOP_ADDR1') . ' ' . Configuration::get('PS_SHOP_ADDR2')) . '<br>'
             . Configuration::get('PS_SHOP_CODE') . ' ' . Configuration::get('PS_SHOP_CITY') . '</p>'
             . '<p>Les frais de renvoi restent à votre charge (art. L221-23 du Code de la consommation). '
             . 'Le remboursement intégral (produit + frais de livraison standard) interviendra au plus tard 14 jours '
-            . 'après récupération du bien ou réception de la preuve d\'expédition, par le même moyen de paiement.</p>';
+            . 'après réception de votre rétractation, par le même moyen de paiement ; il peut être différé jusqu\'à la '
+            . 'récupération du bien ou à la preuve de son expédition, la première de ces dates étant retenue.</p>';
     }
 
     /**
@@ -306,7 +307,8 @@ class RetractationCommande extends Module
                     . "goods made to the consumer's specifications or clearly personalised, goods liable to deteriorate or expire rapidly, sealed goods "
                     . "unsealed after delivery which cannot be returned for reasons of health protection or hygiene, etc.).\n\n"
                     . "Return costs are borne by the customer. The refund of all sums paid, including standard delivery costs, will be made no later than "
-                    . "14 days after recovery of the goods or receipt of proof of shipment, using the same means of payment as the order.";
+                    . "14 days after we receive your withdrawal, using the same means of payment as the order. We may withhold the refund until we have "
+                    . "received the goods back or you have supplied proof of having sent them back, whichever is earlier.";
 
             case 'es':
                 return "Derecho de desistimiento — funcionalidad en línea\n\n"
@@ -322,8 +324,9 @@ class RetractationCommande extends Module
                     . "caducar con rapidez, bienes desprecintados tras la entrega que no puedan devolverse por razones de higiene o de protección de la "
                     . "salud, etc.).\n\n"
                     . "Los gastos de devolución corren a cargo del cliente. El reembolso de la totalidad de las cantidades abonadas, incluidos los gastos "
-                    . "de envío estándar, se efectuará a más tardar 14 días después de la recuperación del bien o de la recepción de la prueba de envío, "
-                    . "mediante el mismo medio de pago utilizado en el pedido.";
+                    . "de envío estándar, se efectuará a más tardar 14 días después de recibir su desistimiento, mediante el mismo medio de pago utilizado "
+                    . "en el pedido. Podemos retener el reembolso hasta haber recibido el bien o hasta que usted presente la prueba de su devolución, según "
+                    . "qué condición se cumpla primero.";
 
             case 'de':
                 return "Widerrufsrecht — Online-Funktion\n\n"
@@ -338,7 +341,9 @@ class RetractationCommande extends Module
                     . "ablaufende Waren, nach der Lieferung entsiegelte Waren, die aus Gründen des Gesundheitsschutzes oder der Hygiene nicht "
                     . "zurückgesandt werden können, usw.).\n\n"
                     . "Die Rücksendekosten trägt der Kunde. Die Rückerstattung aller gezahlten Beträge einschließlich der Standard-Versandkosten erfolgt "
-                    . "spätestens 14 Tage nach Erhalt der Ware oder des Versandnachweises über dasselbe Zahlungsmittel wie bei der Bestellung.";
+                    . "spätestens 14 Tage nach Eingang Ihres Widerrufs über dasselbe Zahlungsmittel wie bei der Bestellung. Wir können die Rückzahlung "
+                    . "verweigern, bis wir die Ware zurückerhalten haben oder bis Sie den Nachweis erbracht haben, dass Sie die Ware zurückgesandt haben, "
+                    . "je nachdem, welches der frühere Zeitpunkt ist.";
 
             case 'it':
                 return "Diritto di recesso — funzionalità online\n\n"
@@ -354,8 +359,9 @@ class RetractationCommande extends Module
                     . "rapidamente, beni sigillati aperti dopo la consegna che non possono essere restituiti per motivi di igiene o di protezione della "
                     . "salute, ecc.).\n\n"
                     . "Le spese di restituzione sono a carico del cliente. Il rimborso della totalità delle somme versate, comprese le spese di spedizione "
-                    . "standard, sarà effettuato entro 14 giorni dal recupero del bene o dalla ricezione della prova di spedizione, con lo stesso mezzo di "
-                    . "pagamento utilizzato per l'ordine.";
+                    . "standard, sarà effettuato entro 14 giorni dalla ricezione del suo recesso, con lo stesso mezzo di pagamento utilizzato per "
+                    . "l'ordine. Possiamo trattenere il rimborso fino al ricevimento dei beni oppure finché lei non abbia dimostrato di averli rispediti, "
+                    . "a seconda di quale situazione si verifichi per prima.";
 
             case 'nl':
                 return "Herroepingsrecht — onlinefunctie\n\n"
@@ -370,8 +376,9 @@ class RetractationCommande extends Module
                     . "verouderen, na levering ontzegelde goederen die om redenen van gezondheidsbescherming of hygiëne niet kunnen worden teruggestuurd, "
                     . "enz.).\n\n"
                     . "De retourkosten zijn voor rekening van de klant. De terugbetaling van alle betaalde bedragen, inclusief de standaard "
-                    . "verzendkosten, vindt plaats uiterlijk 14 dagen na ontvangst van het goed of van het bewijs van verzending, via hetzelfde "
-                    . "betaalmiddel als bij de bestelling.";
+                    . "verzendkosten, vindt plaats uiterlijk 14 dagen na ontvangst van uw herroeping, via hetzelfde betaalmiddel als bij de bestelling. "
+                    . "Wij mogen wachten met terugbetalen tot wij de goederen hebben teruggekregen, of tot u heeft aangetoond dat u de goederen heeft "
+                    . "teruggezonden, naar gelang welk tijdstip eerst valt.";
 
             case 'pt':
                 return "Direito de livre resolução — funcionalidade online\n\n"
@@ -386,8 +393,9 @@ class RetractationCommande extends Module
                     . "expirarem rapidamente, bens dessselados após a entrega que não possam ser devolvidos por razões de higiene ou de proteção da saúde, "
                     . "etc.).\n\n"
                     . "Os custos de devolução ficam a cargo do cliente. O reembolso da totalidade das quantias pagas, incluindo os custos de envio "
-                    . "normais, será efetuado no prazo máximo de 14 dias após a receção do bem ou da prova de expedição, através do mesmo meio de "
-                    . "pagamento utilizado na encomenda.";
+                    . "normais, será efetuado no prazo máximo de 14 dias a contar da receção da sua declaração de livre resolução, através do mesmo meio "
+                    . "de pagamento utilizado na encomenda. Podemos reter o reembolso até termos recebido os bens de volta ou até que apresente prova do "
+                    . "envio dos bens, consoante o que ocorrer primeiro.";
 
             case 'pl':
                 return "Prawo do odstąpienia — funkcja online\n\n"
@@ -403,8 +411,9 @@ class RetractationCommande extends Module
                     . "zepsuciu lub przeterminowaniu, towarów odpieczętowanych po dostawie, których nie można zwrócić ze względu na ochronę zdrowia lub "
                     . "higienę, itp.).\n\n"
                     . "Koszty odesłania ponosi klient. Zwrot wszystkich wpłaconych kwot, w tym standardowych kosztów dostawy, zostanie dokonany "
-                    . "najpóźniej w ciągu 14 dni od odzyskania towaru lub otrzymania dowodu wysyłki, tym samym sposobem płatności, który został użyty przy "
-                    . "zamówieniu.";
+                    . "najpóźniej w ciągu 14 dni od otrzymania oświadczenia o odstąpieniu, tym samym sposobem płatności, który został użyty przy "
+                    . "zamówieniu. Możemy wstrzymać się ze zwrotem płatności do czasu otrzymania towaru z powrotem lub dostarczenia przez Państwa dowodu "
+                    . "jego odesłania, w zależności od tego, które zdarzenie nastąpi wcześniej.";
 
             default:
                 return "Droit de rétractation — fonctionnalité en ligne\n\n"
@@ -420,8 +429,9 @@ class RetractationCommande extends Module
                     . "rapidement, biens descellés après la livraison ne pouvant être renvoyés pour des raisons d'hygiène ou de protection de la santé, "
                     . "etc.).\n\n"
                     . "Les frais de renvoi du bien restent à votre charge. Le remboursement de la totalité des sommes versées, y compris les frais de "
-                    . "livraison standard, interviendra au plus tard 14 jours après récupération du bien ou réception de la preuve d'expédition, par le "
-                    . "même moyen de paiement que celui utilisé pour la commande.";
+                    . "livraison standard, interviendra au plus tard 14 jours après réception de votre rétractation, par le même moyen de paiement que "
+                    . "celui utilisé pour la commande. Nous pouvons différer le remboursement jusqu'à la récupération du bien ou jusqu'à ce que vous "
+                    . "ayez fourni la preuve de son expédition, la première de ces dates étant retenue.";
         }
     }
 
@@ -984,9 +994,9 @@ HTML;
             'RETRACTATION_HIDE_NATIVE_FORM' => Tools::getValue('RETRACTATION_HIDE_NATIVE_FORM', Configuration::get('RETRACTATION_HIDE_NATIVE_FORM')),
             'RETRACTATION_ALLOW_UNDELIVERED' => Tools::getValue('RETRACTATION_ALLOW_UNDELIVERED', Configuration::get('RETRACTATION_ALLOW_UNDELIVERED')),
             'RETRACTATION_PROCEDURE_TEXT' => Tools::getValue('RETRACTATION_PROCEDURE_TEXT', Configuration::get('RETRACTATION_PROCEDURE_TEXT')),
-            'RETRACTATION_CUSTOM_CSS' => Tools::getValue('RETRACTATION_CUSTOM_CSS', Configuration::get('RETRACTATION_CUSTOM_CSS')),
+            'RETRACTATION_CUSTOM_CSS' => Tools::getValue('RETRACTATION_CUSTOM_CSS', html_entity_decode((string) Configuration::get('RETRACTATION_CUSTOM_CSS'), ENT_QUOTES, 'UTF-8')),
             'RETRACTATION_ALLOW_PHOTOS' => Tools::getValue('RETRACTATION_ALLOW_PHOTOS', Configuration::get('RETRACTATION_ALLOW_PHOTOS')),
-            'RETRACTATION_RETURN_ADDRESS' => Tools::getValue('RETRACTATION_RETURN_ADDRESS', Configuration::get('RETRACTATION_RETURN_ADDRESS')),
+            'RETRACTATION_RETURN_ADDRESS' => Tools::getValue('RETRACTATION_RETURN_ADDRESS', RetractationRequest::getReturnAddress()),
             'RETRACTATION_RETURN_INSTRUCTIONS' => Tools::getValue('RETRACTATION_RETURN_INSTRUCTIONS', Configuration::get('RETRACTATION_RETURN_INSTRUCTIONS')),
             'RETRACTATION_RETURN_SLIP' => Tools::getValue('RETRACTATION_RETURN_SLIP', Configuration::get('RETRACTATION_RETURN_SLIP')),
         ];
@@ -1505,7 +1515,10 @@ document.querySelectorAll("#rc-groups-form .rc-grp-mode").forEach(function(sel){
      */
     protected function getCustomCssTag()
     {
-        $css = trim((string) Configuration::get('RETRACTATION_CUSTOM_CSS'));
+        // Stocké avec html=true : HTMLPurifier a encodé « > » en « &gt; », que le
+        // navigateur ne décode pas dans <style>. Le filtre ci-dessous s'applique
+        // après décodage.
+        $css = trim(html_entity_decode((string) Configuration::get('RETRACTATION_CUSTOM_CSS'), ENT_QUOTES, 'UTF-8'));
         if ($css === '') {
             return '';
         }

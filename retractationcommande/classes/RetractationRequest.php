@@ -381,6 +381,38 @@ class RetractationRequest extends ObjectModel
     }
 
     /**
+     * Date et heure. PS 1.7 : displayDate($date, $id_lang, $full) ; PS 8+ :
+     * displayDate($date, $full). Un true en 2e position perd l'heure en 1.7.
+     */
+    public static function displayDateTime($date)
+    {
+        return version_compare(_PS_VERSION_, '8.0.0', '<')
+            ? Tools::displayDate($date, null, true)
+            : Tools::displayDate($date, true);
+    }
+
+    /**
+     * Traduction par les fichiers translations/ du module (le domaine
+     * Modules.Retractationcommande.Shop de trans() n'y est jamais relié).
+     */
+    public static function moduleL($string)
+    {
+        $module = Module::getInstanceByName('retractationcommande');
+
+        return $module ? $module->l($string, 'retractationrequest') : $string;
+    }
+
+    /**
+     * Adresse de retour en texte brut. Stockée avec html=true, elle passe par
+     * HTMLPurifier qui encode « & » en « &amp; » : décodée ici, avant
+     * l'échappement de chaque affichage (sinon « Dupont &amp; Fils »).
+     */
+    public static function getReturnAddress()
+    {
+        return trim(html_entity_decode((string) Configuration::get('RETRACTATION_RETURN_ADDRESS'), ENT_QUOTES, 'UTF-8'));
+    }
+
+    /**
      * Liste d'IDs d'états mappés sur un rôle (clé de configuration CSV).
      *
      * @return int[]
@@ -530,11 +562,15 @@ class RetractationRequest extends ObjectModel
             return $result;
         }
 
-        // Exclusions légales configurées (art. L221-28) : bouton masqué
-        // uniquement si TOUTE la commande est exclue.
+        // Exclusions configurées. Droit légal : jamais bloquantes, car les
+        // exclusions hygiène et logiciels (L221-28 9° et 10°) dépendent du
+        // descellement du bien ; le SAV tranche, les produits sont signalés.
+        // Jeu marchand (retour commercial) : bouton masqué si TOUTE la
+        // commande est exclue.
         $excluded = self::getExcludedProducts($order);
         $result['excluded_products'] = $excluded;
-        if (count($excluded) && count($excluded) >= count($order->getProducts())) {
+        if (count($excluded) && count($excluded) >= count($order->getProducts())
+            && !RetractationRules::forOrder($order)['legal']) {
             $result['reason'] = 'all_products_excluded';
 
             return $result;
@@ -553,7 +589,7 @@ class RetractationRequest extends ObjectModel
             $deadline = RetractationDelai::getDeadline($deliveryDate, $days);
             $result['deadline'] = $deadline;
             $result['deadline_text'] = sprintf(
-                Context::getContext()->getTranslator()->trans('jusqu\'au %s inclus', [], 'Modules.Retractationcommande.Shop'),
+                self::moduleL('jusqu\'au %s inclus'),
                 Tools::displayDate($deadline->format('Y-m-d'))
             );
             if (new DateTime() > $deadline) {
@@ -569,11 +605,7 @@ class RetractationRequest extends ObjectModel
                 return $result;
             }
             $result['deadline_text'] = sprintf(
-                Context::getContext()->getTranslator()->trans(
-                    'commande non encore livrée — délai de %d jours à compter du lendemain de la livraison',
-                    [],
-                    'Modules.Retractationcommande.Shop'
-                ),
+                self::moduleL('commande non encore livrée — délai de %d jours à compter du lendemain de la livraison'),
                 $days
             );
         }

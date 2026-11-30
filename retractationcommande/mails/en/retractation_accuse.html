@@ -21,11 +21,12 @@
       </p>
       <table cellpadding="6" style="border-collapse: collapse; width: 100%; font-size: 13px;">
         <tr><td style="border: 1px solid #e0e0e0;"><strong>Order</strong></td><td style="border: 1px solid #e0e0e0;">{order_ref}</td></tr>
-        <tr><td style="border: 1px solid #e0e0e0;"><strong>Delivered on</strong></td><td style="border: 1px solid #e0e0e0;">{delivery_date}</td></tr>
+        <tr><td style="border: 1px solid #e0e0e0;"><strong>Request received on</strong></td><td style="border: 1px solid #e0e0e0;">{request_date}</td></tr>
+        <tr><td style="border: 1px solid #e0e0e0;"><strong>Delivery</strong></td><td style="border: 1px solid #e0e0e0;">{delivery_date}</td></tr>
         <tr><td style="border: 1px solid #e0e0e0;"><strong>Legal deadline</strong></td><td style="border: 1px solid #e0e0e0;">{deadline}</td></tr>
         <tr><td style="border: 1px solid #e0e0e0;"><strong>Products</strong></td><td style="border: 1px solid #e0e0e0;">{products}</td></tr>
       </table>
-      <p>Your acknowledgment of receipt (PDF) is attached to this email. Please keep it.</p>
+      <p>{pdf_note}</p>
       <p>{next_steps}</p>
       <p>Best regards,<br>{shop_name}</p>
     </td>

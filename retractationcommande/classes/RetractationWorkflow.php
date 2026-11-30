@@ -37,6 +37,7 @@ class RetractationWorkflow
      */
     public static function accept(RetractationRequest $request, $idEmployee, $source = 'bo')
     {
+        self::useOrderLanguage($request);
         $logged = self::transition($request, RetractationRequest::STATUS_PENDING, RetractationRequest::STATUS_ACCEPTED, $idEmployee, $source);
         $result = self::result($request, $logged);
 
@@ -62,7 +63,7 @@ class RetractationWorkflow
         // groupe) + adresse de retour configurée (centre logistique…) si
         // renseignée — ajoutée au contenu sans toucher aux templates.
         $procedure = (string) RetractationRules::forCustomer((int) $request->id_customer)['procedure_text'];
-        $returnAddress = trim((string) Configuration::get('RETRACTATION_RETURN_ADDRESS'));
+        $returnAddress = RetractationRequest::getReturnAddress();
         if ($returnAddress !== '') {
             $procedure .= '<p style="margin-top:14px"><strong>' . self::l('Adresse de retour') . ' :</strong><br>'
                 . nl2br(htmlspecialchars($returnAddress, ENT_QUOTES, 'UTF-8')) . '</p>';
@@ -85,7 +86,7 @@ class RetractationWorkflow
         }
         if ($attachment) {
             $procedure .= '<p style="margin-top:14px; padding:10px 12px; border:2px solid #2e7d32; background:#eef5ee; color:#1b4d20;"><strong>'
-                . self::l('Un bon de retour est joint à cet e-mail (PDF). Imprimez-le et collez-le sur l\'extérieur du colis : sans ce bon, votre retour ne pourra pas être accepté par notre service logistique.')
+                . self::l('Un bon de retour est joint à cet e-mail (PDF). Imprimez-le et joignez-le à votre colis : il permet à notre service logistique d\'identifier votre retour rapidement.')
                 . '</strong></p>';
         }
 
@@ -108,6 +109,7 @@ class RetractationWorkflow
      */
     public static function refuse(RetractationRequest $request, $reason, $idEmployee, $source = 'bo')
     {
+        self::useOrderLanguage($request);
         $reason = trim((string) $reason);
         if ($reason === '') {
             throw new RetractationWorkflowException('reason_required');
@@ -139,6 +141,7 @@ class RetractationWorkflow
      */
     public static function markRefunded(RetractationRequest $request, $idEmployee, $source = 'bo')
     {
+        self::useOrderLanguage($request);
         $logged = self::transition($request, RetractationRequest::STATUS_ACCEPTED, RetractationRequest::STATUS_REFUNDED, $idEmployee, $source);
         $result = self::result($request, $logged);
         $request->setNativeReturnState(RetractationCommande::OR_STATE_COMPLETED);
@@ -343,8 +346,22 @@ class RetractationWorkflow
             $module = Module::getInstanceByName('retractationcommande');
         }
 
-        // Même clé de traduction qu'avant l'extraction (contrôleur admin).
-        return $module ? $module->l($string, 'adminretractationcontroller') : $string;
+        // Même clé de traduction qu'avant l'extraction (contrôleur admin), dans
+        // la langue de la commande et non dans celle de l'employé.
+        return $module ? $module->l($string, 'adminretractationcontroller', self::$mailLocale) : $string;
+    }
+
+    /** @var string|null locale des e-mails du geste en cours (langue de la commande) */
+    protected static $mailLocale = null;
+
+    /**
+     * Les textes des e-mails (self::l) suivent la langue de la commande.
+     */
+    protected static function useOrderLanguage(RetractationRequest $request)
+    {
+        $order = new Order((int) $request->id_order);
+        $lang = new Language((int) RetractationCommande::getMailLangId((int) $order->id_lang, 'retractation_procedure'));
+        self::$mailLocale = Validate::isLoadedObject($lang) && !empty($lang->locale) ? (string) $lang->locale : null;
     }
 
     /**
@@ -436,7 +453,7 @@ class RetractationWorkflow
         }
 
         $products = RetractationRequest::decodeSnapshot($request->products_snapshot);
-        $returnAddress = trim((string) Configuration::get('RETRACTATION_RETURN_ADDRESS'));
+        $returnAddress = RetractationRequest::getReturnAddress();
         $instructions = trim((string) Configuration::get('RETRACTATION_RETURN_INSTRUCTIONS'));
 
         Context::getContext()->smarty->assign([
@@ -444,7 +461,7 @@ class RetractationWorkflow
             'rc_customer_name' => trim($customer->firstname . ' ' . $customer->lastname),
             'rc_order_ref' => $order->reference,
             'rc_request_ref' => $request->reference,
-            'rc_date' => Tools::displayDate(date('Y-m-d H:i:s'), true),
+            'rc_date' => RetractationRequest::displayDateTime(date('Y-m-d H:i:s')),
             'rc_products' => is_array($products) ? $products : [],
             'rc_return_address' => $returnAddress !== '' ? nl2br(htmlspecialchars($returnAddress, ENT_QUOTES, 'UTF-8')) : '',
             // TCPDF va chercher les <img> distantes depuis le serveur (SSRF) :

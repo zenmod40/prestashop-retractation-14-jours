@@ -207,6 +207,7 @@ class AdminRetractationController extends ModuleAdminController
 
         $this->context->smarty->assign([
             'rc_request' => $request,
+            'rc_delay_days' => (int) RetractationDelai::getDelaiJours(),
             'rc_photos' => $rcPhotos,
             'rc_status_labels' => self::getStatusLabels(),
             'rc_history' => RetractationWorkflow::history($request),

@@ -19,7 +19,7 @@
 <div class="rc-slip-shop">{$rc_shop_name|escape:'html':'UTF-8'}</div>
 
 <div class="rc-slip-stick">
-    {l s='À imprimer et à coller sur l\'extérieur du colis. Sans ce bon, votre retour ne pourra pas être accepté par notre service logistique.' mod='retractationcommande'}
+    {l s='À imprimer et à joindre à votre colis : il permet à notre service logistique d\'identifier votre retour rapidement.' mod='retractationcommande'}
 </div>
 
 <table width="100%" style="margin-top:14px; font-size:12px;">

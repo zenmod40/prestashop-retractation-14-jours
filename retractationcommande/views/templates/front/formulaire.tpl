@@ -153,7 +153,7 @@
     {if $rc_legal}
       <hr>
       <p class="retractation-legal">
-        {l s='Le droit de rétractation ne s\'applique pas à certains contrats (art. L221-28 C. conso : biens sur mesure ou personnalisés, biens périssables, biens descellés pour raison d\'hygiène, etc.). Après dépôt, votre demande est vérifiée par notre service client qui vous transmet la procédure de retour. Le remboursement intervient au plus tard 14 jours après récupération du bien ou réception de la preuve d\'expédition, par le même moyen de paiement. Les frais de renvoi restent à votre charge.' mod='retractationcommande'}
+        {l s='Le droit de rétractation ne s\'applique pas à certains contrats (art. L221-28 C. conso : biens sur mesure ou personnalisés, biens périssables, biens descellés pour raison d\'hygiène, etc.). Après dépôt, votre demande est vérifiée par notre service client qui vous transmet la procédure de retour. Le remboursement intervient au plus tard 14 jours après réception de votre rétractation (il peut être différé jusqu\'à la récupération du bien ou à la preuve de son expédition, la première de ces dates étant retenue), par le même moyen de paiement. Les frais de renvoi restent à votre charge.' mod='retractationcommande'}
       </p>
     {elseif $rc_rule.conditions_text}
       <hr>

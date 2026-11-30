@@ -17,11 +17,12 @@
       <p>Ai sensi dell'articolo L221-21 del Codice del consumo francese, confermiamo la ricezione della Sua richiesta di recesso <strong>{request_ref}</strong> relativa all'ordine <strong>{order_ref}</strong> del {order_date}.</p>
       <table cellpadding="6" style="border-collapse: collapse; width: 100%; font-size: 13px;">
         <tr><td style="border: 1px solid #e0e0e0;"><strong>Ordine</strong></td><td style="border: 1px solid #e0e0e0;">{order_ref}</td></tr>
-        <tr><td style="border: 1px solid #e0e0e0;"><strong>Consegnato il</strong></td><td style="border: 1px solid #e0e0e0;">{delivery_date}</td></tr>
+        <tr><td style="border: 1px solid #e0e0e0;"><strong>Richiesta ricevuta il</strong></td><td style="border: 1px solid #e0e0e0;">{request_date}</td></tr>
+        <tr><td style="border: 1px solid #e0e0e0;"><strong>Consegna</strong></td><td style="border: 1px solid #e0e0e0;">{delivery_date}</td></tr>
         <tr><td style="border: 1px solid #e0e0e0;"><strong>Termine legale</strong></td><td style="border: 1px solid #e0e0e0;">{deadline}</td></tr>
         <tr><td style="border: 1px solid #e0e0e0;"><strong>Prodotti</strong></td><td style="border: 1px solid #e0e0e0;">{products}</td></tr>
       </table>
-      <p>La Sua conferma di ricezione in formato PDF è allegata a questa e-mail. La conservi.</p>
+      <p>{pdf_note}</p>
       <p>{next_steps}</p>
       <p>Cordiali saluti,<br>{shop_name}</p>
     </td>
