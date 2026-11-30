@@ -57,6 +57,12 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
             case 'pdf':
                 $this->processPdfDownload();
                 break;
+            case 'slip':
+                $this->processReturnSlip();
+                break;
+            case 'blankslip':
+                $this->processBlankSlip();
+                break;
             default:
                 Tools::redirect('index.php?controller=history');
         }
@@ -681,6 +687,71 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
     /**
      * Téléchargement de l'accusé PDF par le client propriétaire.
      */
+    /**
+     * Bon de retour pré-rempli de la demande acceptée (lien de l'espace
+     * client, de la page rétractation et de l'e-mail de validation).
+     */
+    protected function processReturnSlip()
+    {
+        $back = $this->context->link->getModuleLink('retractationcommande', 'formulaire', []);
+        $order = new Order((int) Tools::getValue('id_order'));
+        $token = Tools::getValue('rtoken');
+        if (!Validate::isLoadedObject($order)
+            || (int) $order->id_shop !== (int) $this->context->shop->id
+            || !is_string($token) || $token === ''
+            || !hash_equals($this->module->getOrderToken($order), $token)) {
+            Tools::redirect($back);
+        }
+        $row = RetractationRequest::getByOrder((int) $order->id);
+        if (!RetractationRequest::canDownloadReturnSlip($row)) {
+            Tools::redirect($back);
+        }
+        $request = new RetractationRequest((int) $row['id_retractation_request']);
+        try {
+            $content = RetractationWorkflow::renderReturnSlip($request, $order, new Customer((int) $order->id_customer));
+        } catch (Throwable $e) {
+            PrestaShopLogger::addLog('Rétractation ' . $request->reference . ', bon de retour (téléchargement) : ' . $e->getMessage(), 3, null, 'RetractationRequest', (int) $request->id, true);
+            $content = null;
+        }
+        if (!$content) {
+            Tools::redirect($back);
+        }
+        RetractationPdf::send($content, 'bon-de-retour-' . $order->reference . '.pdf');
+    }
+
+    /**
+     * Bon de retour vierge, public : rendu une fois par boutique et par
+     * langue, refait quand l'adresse ou les instructions de retour changent.
+     */
+    protected function processBlankSlip()
+    {
+        if (!Configuration::get('RETRACTATION_BLANK_SLIP')) {
+            Tools::redirect($this->context->link->getModuleLink('retractationcommande', 'formulaire', []));
+        }
+        $key = json_encode([
+            (int) $this->context->shop->id,
+            (int) $this->context->language->id,
+            (string) Configuration::get('PS_SHOP_NAME'),
+            RetractationRequest::getReturnAddress(),
+            (string) Configuration::get('RETRACTATION_RETURN_INSTRUCTIONS'),
+            $this->module->version,
+            (int) @filemtime(_PS_MODULE_DIR_ . 'retractationcommande/views/templates/front/pdf-bon-retour.tpl'),
+        ]);
+        $prefix = 'bon_retour_vierge_' . (int) $this->context->shop->id . '_' . (int) $this->context->language->id;
+        try {
+            $content = RetractationPdf::cached($key, $prefix, function () {
+                return RetractationWorkflow::renderReturnSlip();
+            });
+        } catch (Throwable $e) {
+            PrestaShopLogger::addLog('Rétractation, bon de retour vierge : ' . $e->getMessage(), 3);
+            $content = null;
+        }
+        if (!$content) {
+            Tools::redirect($this->context->link->getModuleLink('retractationcommande', 'formulaire', []));
+        }
+        RetractationPdf::send($content, 'bon-de-retour.pdf');
+    }
+
     protected function processPdfDownload()
     {
         $order = $this->loadOrderOrFail();

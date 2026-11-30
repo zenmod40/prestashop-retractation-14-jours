@@ -15,26 +15,17 @@ if (!defined('_PS_VERSION_')) {
 class RetractationPdf
 {
     /**
-     * Génère le PDF et retourne le nom de fichier créé.
+     * Rend un PDF en mémoire (A4, marges 15 mm). $appendHtml ajoute une
+     * page (rappel des droits : PDF multi-pages, affiché en pièce jointe par
+     * Apple Mail au lieu d'être prévisualisé dans le corps du message).
      *
-     * @param string $html contenu HTML de l'accusé (template smarty rendu)
-     * @param int $idRequest
-     * @param string|null $appendHtml page 2 facultative (rappel des droits).
-     *                    Un PDF multi-pages a aussi l'avantage d'être affiché
-     *                    en icône de pièce jointe par Apple Mail, au lieu
-     *                    d'être prévisualisé dans le corps du message.
-     *
-     * @return string|null nom de fichier, null si TCPDF indisponible
+     * @return string|null contenu PDF, null si TCPDF indisponible
      */
-    public static function generate($html, $idRequest, $appendHtml = null, $prefix = 'accuse_retractation')
+    public static function render($html, $appendHtml = null, $title = 'Accusé de réception — rétractation')
     {
         if (!class_exists('TCPDF')) {
             return null;
         }
-
-        $dir = self::getStorageDir();
-        $prefix = preg_replace('/[^a-z0-9_]/i', '', (string) $prefix) ?: 'accuse_retractation';
-        $filename = sprintf('%s_%d_%s.pdf', $prefix, (int) $idRequest, Tools::passwdGen(12, 'ALPHANUMERIC'));
 
         // TCPDF::Error() fait un die() qui couperait la réponse au client :
         // ici il lève une exception, que l'appelant intercepte et consigne.
@@ -49,7 +40,7 @@ class RetractationPdf
         };
         $pdf->SetCreator(Configuration::get('PS_SHOP_NAME'));
         $pdf->SetAuthor(Configuration::get('PS_SHOP_NAME'));
-        $pdf->SetTitle('Accusé de réception — rétractation');
+        $pdf->SetTitle($title);
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
         $pdf->SetMargins(15, 15, 15);
@@ -60,13 +51,74 @@ class RetractationPdf
             $pdf->AddPage();
             $pdf->writeHTML($appendHtml, true, false, true, false, '');
         }
+
+        return $pdf->Output('document.pdf', 'S');
+    }
+
+    /**
+     * Rend et enregistre un PDF dans pdf/ (accès direct bloqué).
+     *
+     * @return string|null nom de fichier, null si TCPDF indisponible
+     */
+    public static function generate($html, $idRequest, $appendHtml = null, $prefix = 'accuse_retractation')
+    {
+        $content = self::render($html, $appendHtml);
+        if ($content === null) {
+            return null;
+        }
+
+        $dir = self::getStorageDir();
+        $prefix = preg_replace('/[^a-z0-9_]/i', '', (string) $prefix) ?: 'accuse_retractation';
+        $filename = sprintf('%s_%d_%s.pdf', $prefix, (int) $idRequest, Tools::passwdGen(12, 'ALPHANUMERIC'));
         // Écriture par PHP plutôt que par TCPDF (mode 'F' = die() si le dossier
         // n'est pas inscriptible) : l'échec devient une exception consignée.
-        if (@file_put_contents($dir . $filename, $pdf->Output($filename, 'S')) === false) {
+        if (@file_put_contents($dir . $filename, $content) === false) {
             throw new PrestaShopException('Écriture impossible dans ' . $dir . ' (droits du dossier ?)');
         }
 
         return $filename;
+    }
+
+    /**
+     * PDF mis en cache dans pdf/ sous une clé (contenu de la configuration) :
+     * rendu une fois, refait quand la clé change. Les anciennes versions du
+     * même préfixe sont supprimées.
+     *
+     * @return string|null contenu PDF
+     */
+    public static function cached($key, $prefix, callable $render)
+    {
+        $dir = self::getStorageDir();
+        $prefix = preg_replace('/[^a-z0-9_]/i', '', (string) $prefix);
+        $file = $dir . $prefix . '_' . substr(md5((string) $key), 0, 16) . '.pdf';
+        if (is_file($file)) {
+            return (string) file_get_contents($file);
+        }
+        $content = $render();
+        if ($content) {
+            foreach (glob($dir . $prefix . '_*.pdf') ?: [] as $old) {
+                @unlink($old);
+            }
+            @file_put_contents($file, $content);
+        }
+
+        return $content;
+    }
+
+    /**
+     * Envoie un PDF au navigateur et termine la requête.
+     */
+    public static function send($content, $downloadName)
+    {
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: inline; filename="' . preg_replace('/[^A-Za-z0-9._-]/', '-', (string) $downloadName) . '"');
+        header('Content-Length: ' . strlen($content));
+        header('X-Robots-Tag: noindex');
+        echo $content;
+        exit;
     }
 
     /**

@@ -4,6 +4,10 @@ Toutes les évolutions notables du module. Format inspiré de [Keep a Changelog]
 
 ## [1.7.1] — non publiée
 
+### Ajouté
+- **Bon de retour téléchargeable par le client.** Une fois sa demande validée, le client télécharge son bon de retour pré-rempli (commande, demande, produits, adresse et instructions de retour) depuis le détail de sa commande, depuis la page de rétractation ou avec le lien ajouté à l'e-mail de validation, utile si la pièce jointe a été bloquée ou si l'e-mail est lu sur téléphone. Le lien suit l'option « Joindre un bon de retour PDF ».
+- **Bon de retour vierge à imprimer.** Un modèle à remplir à la main (nom, commande, produits), avec votre adresse et vos instructions de retour, est proposé sur la page de rétractation. Son adresse fixe, affichée en configuration, peut être ajoutée à vos CGV ou à une page CMS. Option « Proposer un bon de retour vierge », activée par défaut ; le PDF n'est produit qu'une fois et refait quand l'adresse ou les instructions de retour changent.
+
 ### Corrigé
 - **Le délai de 14 jours démarre à la réception, plus à la préparation.** PrestaShop renseigne la « date de livraison » d'une commande dès l'état « En cours de préparation » ou « Expédié ». Le module s'en servait : le délai pouvait démarrer plusieurs jours avant la réception du colis, et le bouton disparaître alors que le client était encore dans son délai légal. Le délai court désormais depuis l'entrée de la commande dans un état « Livré » de l'onglet Mapping des statuts (à défaut, l'état natif Livré).
 - **Mapping automatique des statuts plus juste.** La détection classait « Livré » les états « En cours de préparation », « Expédié » et « En attente de paiement à la livraison ». Seuls les états qui désignent une réception sont maintenant classés « Livré » ; « Expédié » et les états de transport passent en « Expédié ». La mise à jour corrige le mapping des boutiques déjà installées et garde les états ajoutés à la main ; vérifiez l'onglet Mapping des statuts après la mise à jour.

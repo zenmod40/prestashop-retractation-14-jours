@@ -60,6 +60,9 @@ class RetractationCommandeFormulaireModuleFrontController extends ModuleFrontCon
             'rc_is_logged' => $isLogged,
             'rc_orders' => $isLogged ? $this->getCustomerOrdersList($rule['legal']) : [],
             'rc_guest_orders' => $guestOrders,
+            'rc_blank_slip_url' => Configuration::get('RETRACTATION_BLANK_SLIP')
+                ? $this->context->link->getModuleLink('retractationcommande', 'demande', ['action' => 'blankslip'])
+                : '',
             'rc_guest_error' => $guestError,
             'rc_guest_email' => Tools::getValue('guest_email', ''),
             'rc_guest_reference' => Tools::getValue('guest_reference', ''),
@@ -115,6 +118,7 @@ class RetractationCommandeFormulaireModuleFrontController extends ModuleFrontCon
                 'deadline_text' => $eligibility['deadline_text'],
                 'status_label' => $existing ? $this->module->getStatusLabel($existing['status'], $legal) : '',
                 'token' => $this->module->getOrderToken($order),
+                'slip_url' => RetractationRequest::canDownloadReturnSlip($existing) ? RetractationWorkflow::returnSlipUrl($order) : '',
             ];
         }
 
@@ -206,6 +210,7 @@ class RetractationCommandeFormulaireModuleFrontController extends ModuleFrontCon
                 'reason' => $eligibility['reason'],
                 'status_label' => $existing ? $this->module->getStatusLabel($existing['status']) : '',
                 'token' => $this->module->getOrderToken($order),
+                'slip_url' => RetractationRequest::canDownloadReturnSlip($existing) ? RetractationWorkflow::returnSlipUrl($order) : '',
             ];
         }
 

@@ -18,6 +18,9 @@
           {l s='Demande' mod='retractationcommande'} {$retractation_existing.reference}
           {l s='du' mod='retractationcommande'} {dateFormat date=$retractation_existing.date_add full=0}
         </small>
+        {if $retractation_slip_url}
+          <br><a class="retractation-slip-link" href="{$retractation_slip_url|escape:'html':'UTF-8'}" target="_blank" rel="noopener">{l s='Télécharger mon bon de retour (PDF)' mod='retractationcommande'}</a>
+        {/if}
       </p>
     {/if}
 

@@ -82,6 +82,7 @@ class RetractationCommande extends Module
             && Configuration::updateValue('RETRACTATION_RETURN_ADDRESS', '', true)
             && Configuration::updateValue('RETRACTATION_RETURN_INSTRUCTIONS', '', true)
             && Configuration::updateValue('RETRACTATION_RETURN_SLIP', 1)
+            && Configuration::updateValue('RETRACTATION_BLANK_SLIP', 1)
             && $this->installDefaultStateMapping()
             && $this->installClosedReturnState();
     }
@@ -150,7 +151,7 @@ class RetractationCommande extends Module
             'RETRACTATION_SHOW_FOOTER_LINK', 'RETRACTATION_FOOTER_TARGET', 'RETRACTATION_DELIVERED_STATES', 'RETRACTATION_SHIPPED_STATES', 'RETRACTATION_BLOCKED_STATES',
             'RETRACTATION_EXCLUDED_CATS', 'RETRACTATION_EXCLUDED_PRODUCTS', 'RETRACTATION_PROCEDURE_TEXT',
             'RETRACTATION_CUSTOM_CSS', 'RETRACTATION_ALLOW_PHOTOS', 'RETRACTATION_RETURN_ADDRESS',
-            'RETRACTATION_RETURN_INSTRUCTIONS', 'RETRACTATION_RETURN_SLIP', RetractationRules::CONFIG_KEY,
+            'RETRACTATION_RETURN_INSTRUCTIONS', 'RETRACTATION_RETURN_SLIP', 'RETRACTATION_BLANK_SLIP', RetractationRules::CONFIG_KEY,
         ] as $key) {
             Configuration::deleteByName($key);
         }
@@ -471,6 +472,7 @@ class RetractationCommande extends Module
                 Configuration::updateValue('RETRACTATION_RETURN_ADDRESS', Tools::getValue('RETRACTATION_RETURN_ADDRESS'), true);
                 Configuration::updateValue('RETRACTATION_RETURN_INSTRUCTIONS', Tools::getValue('RETRACTATION_RETURN_INSTRUCTIONS'), true);
                 Configuration::updateValue('RETRACTATION_RETURN_SLIP', (int) Tools::getValue('RETRACTATION_RETURN_SLIP'));
+                Configuration::updateValue('RETRACTATION_BLANK_SLIP', (int) Tools::getValue('RETRACTATION_BLANK_SLIP'));
                 $output .= $this->displayConfirmation($this->l('Configuration enregistrée.'));
             }
         }
@@ -952,10 +954,21 @@ HTML;
                         'type' => 'switch',
                         'label' => $this->l('Joindre un bon de retour PDF'),
                         'name' => 'RETRACTATION_RETURN_SLIP',
-                        'desc' => $this->l('Joint à l\'email d\'acceptation un bon de retour PDF à imprimer et coller sur le colis, avec un encadré qui invite le client à le faire. Désactivé : l\'email part sans pièce jointe ni encadré.'),
+                        'desc' => $this->l('Joint à l\'email d\'acceptation un bon de retour PDF à imprimer et à joindre au colis, avec un lien pour le télécharger. Le client le retrouve aussi dans le détail de sa commande et sur la page de rétractation tant que sa demande est validée. Désactivé : ni pièce jointe, ni lien.'),
                         'values' => [
                             ['id' => 'rs_on', 'value' => 1, 'label' => $this->l('Oui')],
                             ['id' => 'rs_off', 'value' => 0, 'label' => $this->l('Non')],
+                        ],
+                    ],
+                    [
+                        'type' => 'switch',
+                        'label' => $this->l('Proposer un bon de retour vierge'),
+                        'name' => 'RETRACTATION_BLANK_SLIP',
+                        'desc' => $this->l('Ajoute sur la page de rétractation un lien vers un bon de retour vierge (PDF) à remplir à la main, avec votre adresse et vos instructions de retour. Vous pouvez aussi mettre ce lien dans vos CGV ou une page CMS :') . ' '
+                            . $this->context->link->getModuleLink($this->name, 'demande', ['action' => 'blankslip']),
+                        'values' => [
+                            ['id' => 'bs_on', 'value' => 1, 'label' => $this->l('Oui')],
+                            ['id' => 'bs_off', 'value' => 0, 'label' => $this->l('Non')],
                         ],
                     ],
                     [
@@ -999,6 +1012,7 @@ HTML;
             'RETRACTATION_RETURN_ADDRESS' => Tools::getValue('RETRACTATION_RETURN_ADDRESS', RetractationRequest::getReturnAddress()),
             'RETRACTATION_RETURN_INSTRUCTIONS' => Tools::getValue('RETRACTATION_RETURN_INSTRUCTIONS', Configuration::get('RETRACTATION_RETURN_INSTRUCTIONS')),
             'RETRACTATION_RETURN_SLIP' => Tools::getValue('RETRACTATION_RETURN_SLIP', Configuration::get('RETRACTATION_RETURN_SLIP')),
+            'RETRACTATION_BLANK_SLIP' => Tools::getValue('RETRACTATION_BLANK_SLIP', Configuration::get('RETRACTATION_BLANK_SLIP')),
         ];
 
         return $helper->generateForm([$form]) . $this->renderCatTreeTweaks();
@@ -1621,6 +1635,7 @@ document.querySelectorAll("#rc-groups-form .rc-grp-mode").forEach(function(sel){
             'retractation_token' => $this->getOrderToken($order),
             'retractation_existing' => $existing,
             'retractation_existing_label' => $existing ? $this->getStatusLabel($existing['status'], $rule['legal']) : '',
+            'retractation_slip_url' => RetractationRequest::canDownloadReturnSlip($existing) ? RetractationWorkflow::returnSlipUrl($order) : '',
             'retractation_legal' => $rule['legal'],
             'retractation_days' => (int) $rule['days'],
             'retractation_form_title' => $rule['form_title'],

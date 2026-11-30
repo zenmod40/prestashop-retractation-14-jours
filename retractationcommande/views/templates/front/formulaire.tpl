@@ -61,6 +61,7 @@
                 <td>
                   {if $o.status_label}
                     <span class="retractation-status-badge">{$o.status_label}</span>
+                    {if $o.slip_url}<br><a class="retractation-slip-link" href="{$o.slip_url|escape:'html':'UTF-8'}" target="_blank" rel="noopener">{l s='Télécharger mon bon de retour (PDF)' mod='retractationcommande'}</a>{/if}
                   {/if}
                   {if $o.eligible}
                     <a href="#" class="retractation-btn cssTrans btn btn-secondary"
@@ -126,7 +127,10 @@
         <div class="retractation-guest-result">
           <h3 class="h4">{l s='Commande' mod='retractationcommande'} {$rc_guest_order.reference} — {$rc_guest_order.date}</h3>
           {if $rc_guest_order.status_label}
-            <p><span class="retractation-status-badge">{$rc_guest_order.status_label}</span></p>
+            <p>
+              <span class="retractation-status-badge">{$rc_guest_order.status_label}</span>
+              {if $rc_guest_order.slip_url}<br><a class="retractation-slip-link" href="{$rc_guest_order.slip_url|escape:'html':'UTF-8'}" target="_blank" rel="noopener">{l s='Télécharger mon bon de retour (PDF)' mod='retractationcommande'}</a>{/if}
+            </p>
           {/if}
           {if $rc_guest_order.eligible}
             {if $rc_guest_order.deadline_text}
@@ -148,6 +152,13 @@
           {/if}
         </div>
       {/foreach}
+    {/if}
+
+    {if $rc_blank_slip_url}
+      <p class="retractation-blank-slip">
+        <a href="{$rc_blank_slip_url|escape:'html':'UTF-8'}" target="_blank" rel="noopener">{l s='Bon de retour à imprimer (PDF)' mod='retractationcommande'}</a>
+        — {l s='à remplir et à joindre à votre colis si vous nous renvoyez un produit.' mod='retractationcommande'}
+      </p>
     {/if}
 
     {if $rc_legal}

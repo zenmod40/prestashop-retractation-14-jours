@@ -87,7 +87,14 @@ class RetractationWorkflow
         if ($attachment) {
             $procedure .= '<p style="margin-top:14px; padding:10px 12px; border:2px solid #2e7d32; background:#eef5ee; color:#1b4d20;"><strong>'
                 . self::l('Un bon de retour est joint à cet e-mail (PDF). Imprimez-le et joignez-le à votre colis : il permet à notre service logistique d\'identifier votre retour rapidement.')
-                . '</strong></p>';
+                . '</strong><br>'
+                // Lien de secours (pièce jointe bloquée, e-mail lu sur téléphone) :
+                // même jeton que les autres liens de la commande.
+                . sprintf(
+                    self::l('Vous pouvez aussi le télécharger : %s'),
+                    '<a href="' . htmlspecialchars(self::returnSlipUrl($order), ENT_QUOTES, 'UTF-8') . '">' . self::l('bon de retour (PDF)') . '</a>'
+                )
+                . '</p>';
         }
 
         self::sendCustomerEmail(
@@ -442,26 +449,30 @@ class RetractationWorkflow
     }
 
     /**
-     * Génère le PDF « bon de retour » (à imprimer et coller sur le colis) et
-     * retourne une pièce jointe prête pour Mail::Send, ou null si indisponible.
+     * Bon de retour PDF (à imprimer et joindre au colis), en mémoire.
+     * Sans demande : modèle vierge à remplir à la main (nom, commande,
+     * produits), avec l'adresse et les instructions de retour de la boutique.
+     *
+     * @return string|null contenu PDF, null si TCPDF indisponible
      */
-    protected static function buildReturnSlipAttachment(RetractationRequest $request, Order $order, Customer $customer)
+    public static function renderReturnSlip(RetractationRequest $request = null, Order $order = null, Customer $customer = null)
     {
         $module = Module::getInstanceByName('retractationcommande');
         if (!$module) {
             return null;
         }
-
-        $products = RetractationRequest::decodeSnapshot($request->products_snapshot);
+        $blank = $request === null || $order === null || $customer === null;
+        $products = $blank ? [] : RetractationRequest::decodeSnapshot($request->products_snapshot);
         $returnAddress = RetractationRequest::getReturnAddress();
         $instructions = trim((string) Configuration::get('RETRACTATION_RETURN_INSTRUCTIONS'));
 
         Context::getContext()->smarty->assign([
+            'rc_blank' => $blank,
             'rc_shop_name' => Configuration::get('PS_SHOP_NAME'),
-            'rc_customer_name' => trim($customer->firstname . ' ' . $customer->lastname),
-            'rc_order_ref' => $order->reference,
-            'rc_request_ref' => $request->reference,
-            'rc_date' => RetractationRequest::displayDateTime(date('Y-m-d H:i:s')),
+            'rc_customer_name' => $blank ? '' : trim($customer->firstname . ' ' . $customer->lastname),
+            'rc_order_ref' => $blank ? '' : $order->reference,
+            'rc_request_ref' => $blank ? '' : $request->reference,
+            'rc_date' => $blank ? '' : RetractationRequest::displayDateTime(date('Y-m-d H:i:s')),
             'rc_products' => is_array($products) ? $products : [],
             'rc_return_address' => $returnAddress !== '' ? nl2br(htmlspecialchars($returnAddress, ENT_QUOTES, 'UTF-8')) : '',
             // TCPDF va chercher les <img> distantes depuis le serveur (SSRF) :
@@ -475,20 +486,43 @@ class RetractationWorkflow
             _PS_MODULE_DIR_ . 'retractationcommande/retractationcommande.php',
             'views/templates/front/pdf-bon-retour.tpl'
         );
+
+        return RetractationPdf::render($html, null, 'Bon de retour');
+    }
+
+    /**
+     * Lien de téléchargement du bon de retour d'une commande (jeton de la
+     * commande, comme le formulaire et l'accusé).
+     */
+    public static function returnSlipUrl(Order $order)
+    {
+        $module = Module::getInstanceByName('retractationcommande');
+
+        return Context::getContext()->link->getModuleLink('retractationcommande', 'demande', [
+            'action' => 'slip',
+            'id_order' => (int) $order->id,
+            'rtoken' => $module ? $module->getOrderToken($order) : '',
+        ], true, null, (int) $order->id_shop);
+    }
+
+    /**
+     * Bon de retour prêt pour Mail::Send, ou null si indisponible.
+     */
+    protected static function buildReturnSlipAttachment(RetractationRequest $request, Order $order, Customer $customer)
+    {
         try {
-            $filename = RetractationPdf::generate($html, (int) $request->id, null, 'bon_retour');
+            $content = self::renderReturnSlip($request, $order, $customer);
         } catch (Throwable $e) {
             // Le geste SAV et l'e-mail passent sans bon de retour ; la cause est consignée.
             PrestaShopLogger::addLog('Rétractation ' . $request->reference . ', bon de retour PDF : ' . $e->getMessage(), 3, null, 'RetractationRequest', (int) $request->id, true);
-            $filename = null;
+            $content = null;
         }
-        $path = $filename ? RetractationPdf::getPath($filename) : null;
-        if (!$path) {
+        if (!$content) {
             return null;
         }
 
         return [
-            'content' => file_get_contents($path),
+            'content' => $content,
             'name' => 'bon-de-retour-' . $order->reference . '.pdf',
             'mime' => 'application/pdf',
         ];

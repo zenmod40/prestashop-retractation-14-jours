@@ -18,6 +18,11 @@ if (!defined('_PS_VERSION_')) {
 
 function upgrade_module_1_7_1($module)
 {
+    // Bon de retour vierge (nouveauté 1.7.1), proposé par défaut.
+    if (!Configuration::hasKey('RETRACTATION_BLANK_SLIP')) {
+        Configuration::updateValue('RETRACTATION_BLANK_SLIP', 1);
+    }
+
     $delivered = RetractationRequest::getMappedStates('RETRACTATION_DELIVERED_STATES');
     if (!$delivered) {
         return true;

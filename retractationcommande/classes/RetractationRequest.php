@@ -381,6 +381,20 @@ class RetractationRequest extends ObjectModel
     }
 
     /**
+     * Le client peut-il télécharger son bon de retour ? Demande acceptée
+     * (procédure de retour envoyée), commande partie, option activée.
+     *
+     * @param array|false $row ligne retractation_request (getByOrder)
+     */
+    public static function canDownloadReturnSlip($row)
+    {
+        return Configuration::get('RETRACTATION_RETURN_SLIP')
+            && is_array($row)
+            && $row['status'] === self::STATUS_ACCEPTED
+            && $row['shipping_phase'] !== 'pending';
+    }
+
+    /**
      * Date et heure. PS 1.7 : displayDate($date, $id_lang, $full) ; PS 8+ :
      * displayDate($date, $full). Un true en 2e position perd l'heure en 1.7.
      */
