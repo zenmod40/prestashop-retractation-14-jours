@@ -447,7 +447,9 @@ class RetractationWorkflow
             'rc_date' => Tools::displayDate(date('Y-m-d H:i:s'), true),
             'rc_products' => is_array($products) ? $products : [],
             'rc_return_address' => $returnAddress !== '' ? nl2br(htmlspecialchars($returnAddress, ENT_QUOTES, 'UTF-8')) : '',
-            'rc_instructions' => $instructions !== '' ? $instructions : '',
+            // TCPDF va chercher les <img> distantes depuis le serveur (SSRF) :
+            // le PDF ne garde que la mise en forme du texte.
+            'rc_instructions' => $instructions !== '' ? strip_tags($instructions, '<p><br><strong><b><em><i><u><ul><ol><li>') : '',
         ]);
 
         // display() (et non fetch('module:...')) : résolution fiable du template

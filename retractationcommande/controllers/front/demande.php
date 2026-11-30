@@ -64,6 +64,8 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
         $order = new Order($idOrder);
 
         if (!Validate::isLoadedObject($order)
+            // Commande d'une autre boutique : accusé et SAV seraient ceux de la boutique courante.
+            || (int) $order->id_shop !== (int) $this->context->shop->id
             || !Tools::getValue('rtoken')
             || !hash_equals($this->module->getOrderToken($order), (string) Tools::getValue('rtoken'))) {
             $this->ajaxFail($this->module->l('Commande introuvable ou accès non autorisé.', 'demande'));
@@ -90,6 +92,7 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
 
     protected function jsonExit(array $data)
     {
+        $this->unlockOrder();
         if ($this->rcObLevel !== null) {
             while (ob_get_level() > $this->rcObLevel) {
                 ob_end_clean();
@@ -97,6 +100,43 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
         }
         header('Content-Type: application/json');
         die(json_encode($data));
+    }
+
+    /** @var string|null verrou MySQL tenu sur la commande */
+    protected $rcLock;
+
+    /**
+     * Sérialise les dépôts d'une même commande (deux onglets, double clic,
+     * rejeu) : sans verrou, deux requêtes lisent les mêmes quantités restantes
+     * et créent chacune une demande. GET_LOCK est libéré par RELEASE_LOCK ou à
+     * la fin de la connexion.
+     */
+    protected function lockOrder(Order $order)
+    {
+        $name = 'rc_' . md5(_DB_NAME_ . _DB_PREFIX_) . '_' . (int) $order->id;
+        $row = Db::getInstance()->executeS("SELECT GET_LOCK('" . pSQL($name) . "', 10) AS l", true, false);
+        if (empty($row[0]['l'])) {
+            $this->ajaxFail($this->module->l('Une demande est déjà en cours d\'enregistrement pour cette commande. Merci de patienter quelques secondes puis de réessayer.', 'demande'));
+        }
+        $this->rcLock = $name;
+    }
+
+    protected function unlockOrder()
+    {
+        if ($this->rcLock !== null) {
+            Db::getInstance()->executeS("SELECT RELEASE_LOCK('" . pSQL($this->rcLock) . "') AS l", true, false);
+            $this->rcLock = null;
+        }
+    }
+
+    /**
+     * N'écrit qu'une colonne de la demande : ObjectModel::update() réécrirait
+     * aussi le statut et annulerait un geste SAV passé entre-temps.
+     */
+    protected function updateRequestField(RetractationRequest $request, $field, $value)
+    {
+        $request->$field = $value;
+        Db::getInstance()->update('retractation_request', [$field => $value === null ? null : pSQL((string) $value)], '`id_retractation_request` = ' . (int) $request->id, 0, true);
     }
 
     /**
@@ -148,6 +188,9 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
     protected function processForm()
     {
         $order = $this->loadOrderOrFail();
+        // Éligibilité et quantités restantes lues sous verrou, jusqu'à la
+        // création du retour natif qui les consomme.
+        $this->lockOrder($order);
         $eligibility = RetractationRequest::getOrderEligibility($order);
         if ($eligibility['reason'] === 'claimed') {
             $this->ajaxFail($this->module->l('La rétractation de cette commande se fait auprès du vendeur : utilisez le lien de votre e-mail de confirmation de commande.', 'demande'));
@@ -279,10 +322,11 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
         if (Configuration::get('RETRACTATION_CREATE_ORDER_RETURN')) {
             $this->runAfterSave('retour natif', $request, function () use ($request, $order, $selection) {
                 if ($request->createNativeOrderReturn($order, $selection)) {
-                    $request->update();
+                    $this->updateRequestField($request, 'id_order_return', (int) $request->id_order_return);
                 }
             });
         }
+        $this->unlockOrder();
 
         // Photos jointes par le client (facultatif, jamais bloquant) : validées
         // par le système natif PrestaShop puis re-encodées (purge tout payload).
@@ -290,8 +334,7 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
             $this->runAfterSave('photos', $request, function () use ($request) {
                 $photos = RetractationPhoto::storeUploaded('rc_photos', (int) $request->id);
                 if ($photos) {
-                    $request->photos = json_encode($photos, JSON_UNESCAPED_UNICODE);
-                    $request->update();
+                    $this->updateRequestField($request, 'photos', json_encode($photos, JSON_UNESCAPED_UNICODE));
                 }
             });
         }
@@ -308,8 +351,7 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
                 $pdfRightsHtml = $this->context->smarty->fetch('module:retractationcommande/views/templates/front/pdf-droits.tpl');
                 $filename = RetractationPdf::generate($pdfHtml, (int) $request->id, $pdfRightsHtml);
                 if ($filename) {
-                    $request->pdf_filename = $filename;
-                    $request->update();
+                    $this->updateRequestField($request, 'pdf_filename', $filename);
                 }
 
                 return $filename;

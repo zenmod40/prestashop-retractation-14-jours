@@ -84,6 +84,21 @@ class AdminRetractationController extends ModuleAdminController
         ];
 
         $this->actions = ['view'];
+
+        // Multi-boutique : un employé ne voit que les demandes des boutiques
+        // de son contexte (comme la liste native des commandes).
+        if (Shop::isFeatureActive()) {
+            $this->_where .= ' AND a.`id_shop` IN (' . implode(',', array_map('intval', Shop::getContextListShopID())) . ')';
+        }
+    }
+
+    /**
+     * La demande appartient-elle à une boutique du contexte de l'employé ?
+     */
+    protected function isInShopContext(RetractationRequest $request)
+    {
+        return !Shop::isFeatureActive()
+            || in_array((int) $request->id_shop, array_map('intval', Shop::getContextListShopID()), true);
     }
 
     /**
@@ -148,7 +163,7 @@ class AdminRetractationController extends ModuleAdminController
         // relit pour afficher le statut à jour, pas celui d'avant le clic.
         $this->object = null;
         $request = $this->loadObject();
-        if (!Validate::isLoadedObject($request)) {
+        if (!Validate::isLoadedObject($request) || !$this->isInShopContext($request)) {
             $this->errors[] = $this->l('Demande introuvable.');
 
             return '';
@@ -254,7 +269,7 @@ class AdminRetractationController extends ModuleAdminController
     protected function loadRequestOrFail()
     {
         $request = new RetractationRequest((int) Tools::getValue('id_retractation_request'));
-        if (!Validate::isLoadedObject($request)) {
+        if (!Validate::isLoadedObject($request) || !$this->isInShopContext($request)) {
             $this->errors[] = $this->l('Demande introuvable.');
 
             return null;

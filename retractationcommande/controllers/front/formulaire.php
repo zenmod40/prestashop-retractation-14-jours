@@ -119,6 +119,35 @@ class RetractationCommandeFormulaireModuleFrontController extends ModuleFrontCon
         return $list;
     }
 
+    const GUEST_MAX_FAILURES = 5;
+    const GUEST_WINDOW = 900;
+
+    /**
+     * Échecs récents du parcours invité pour l'IP du visiteur (et en ajoute un
+     * si $record). Fichier par IP dans le cache PrestaShop : vidé avec lui.
+     * ponytail: compteur par IP en fichiers, passer par une table si un
+     * hébergement partage le cache entre plusieurs serveurs.
+     */
+    protected function guestFailures($record = false)
+    {
+        $dir = _PS_CACHE_DIR_ . 'retractationcommande/';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        $file = $dir . 'guest_' . md5(Tools::getRemoteAddr() . _COOKIE_KEY_) . '.json';
+        $since = time() - self::GUEST_WINDOW;
+        $list = is_file($file) ? json_decode((string) @file_get_contents($file), true) : [];
+        $list = array_values(array_filter(is_array($list) ? $list : [], function ($t) use ($since) {
+            return (int) $t > $since;
+        }));
+        if ($record) {
+            $list[] = time();
+            @file_put_contents($file, json_encode($list), LOCK_EX);
+        }
+
+        return count($list);
+    }
+
     /**
      * Recherche d'une commande en parcours invité.
      *
@@ -128,21 +157,31 @@ class RetractationCommandeFormulaireModuleFrontController extends ModuleFrontCon
     {
         $genericError = $this->module->l('Aucune commande ne correspond à ces informations. Vérifiez l\'adresse email et la référence (présentes sur votre email de confirmation de commande).', 'formulaire');
 
+        if ($this->guestFailures() >= self::GUEST_MAX_FAILURES) {
+            return $this->module->l('Trop de tentatives. Merci de réessayer dans quelques minutes.', 'formulaire');
+        }
+
         if (!Validate::isEmail($email) || !Validate::isReference($reference)) {
             return $genericError;
         }
 
         /** @var Order|false $order */
         $order = Order::getByReference($reference)->getFirst();
-        if (!$order || !Validate::isLoadedObject($order)) {
+        $customer = $order && Validate::isLoadedObject($order) ? new Customer((int) $order->id_customer) : null;
+        if (!$customer
+            || !Validate::isLoadedObject($customer)
+            || Tools::strtolower($customer->email) !== Tools::strtolower($email)
+            || (int) $order->id_shop !== (int) $this->context->shop->id) {
+            // Message générique : ne pas révéler l'existence d'une référence.
+            $this->guestFailures(true);
+
             return $genericError;
         }
 
-        $customer = new Customer((int) $order->id_customer);
-        if (!Validate::isLoadedObject($customer)
-            || Tools::strtolower($customer->email) !== Tools::strtolower($email)) {
-            // Message générique : ne pas révéler l'existence d'une référence.
-            return $genericError;
+        // Client avec compte : il se connecte, comme pour le retour natif. Le
+        // parcours sans compte reste celui des commandes passées en invité.
+        if (!$customer->is_guest) {
+            return $this->module->l('Cette commande est rattachée à un compte client. Connectez-vous pour exercer votre droit de rétractation.', 'formulaire');
         }
 
         $eligibility = RetractationRequest::getOrderEligibility($order);

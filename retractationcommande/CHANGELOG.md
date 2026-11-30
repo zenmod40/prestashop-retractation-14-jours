@@ -9,7 +9,13 @@ Toutes les évolutions notables du module. Format inspiré de [Keep a Changelog]
 - **Mapping automatique des statuts plus juste.** La détection classait « Livré » les états « En cours de préparation », « Expédié » et « En attente de paiement à la livraison ». Seuls les états qui désignent une réception sont maintenant classés « Livré » ; « Expédié » et les états de transport passent en « Expédié ». La mise à jour corrige le mapping des boutiques déjà installées et garde les états ajoutés à la main ; vérifiez l'onglet Mapping des statuts après la mise à jour.
 - **Règles par groupe : les réglages ne se perdent plus à l'enregistrement.** Dès qu'un champ « Conditions » ou « Procédure de retour » était rempli avec l'éditeur, l'enregistrement rendait le jeu de règles illisible et tous les groupes revenaient sans message au jeu par défaut. Les règles enregistrées en 1.5 ou 1.6 avec un texte mis en forme sont à ressaisir.
 
+- **Une seule demande par envoi, même en double.** Deux envois simultanés pour la même commande (double clic, deux onglets) créaient deux demandes et deux retours produits pour les mêmes articles. Les dépôts d'une même commande sont maintenant traités l'un après l'autre.
+- **Un geste SAV n'est plus annulé par la fin d'un dépôt.** Si le service client traitait une demande pendant que le dépôt du client finissait d'enregistrer ses photos ou son accusé PDF, le statut pouvait revenir à « À vérifier ».
+
 ### Sécurité
+- **Parcours sans compte réservé aux commandes passées sans compte.** Une commande passée avec un compte client se rétracte après connexion, comme le retour produit natif. Après 5 recherches infructueuses en 15 minutes, la recherche par e-mail et référence est suspendue quelques minutes.
+- **Multi-boutique : chacun sa boutique.** La liste, la fiche et les gestes SAV ne montrent à un employé que les demandes des boutiques de son contexte. Côté client, une commande n'est accessible que depuis la boutique où elle a été passée, pour que l'accusé de réception porte l'identité du bon vendeur.
+- **Bon de retour PDF : plus d'images distantes.** Une image placée dans les « Instructions spécifiques » faisait interroger son adresse par le serveur à chaque génération du bon. Le PDF ne garde que la mise en forme du texte ; l'e-mail est inchangé.
 - **Une demande ne se modifie plus que par les gestes SAV.** Les actions génériques du back-office (enregistrement direct, suppression) restaient accessibles par une adresse construite à la main à un employé qui avait les droits de modification ou de suppression : elles permettaient de réécrire ou d'effacer une demande sans historique. Elles sont désormais refusées ; la demande et son historique restent la preuve de l'accusé de réception.
 
 ## [1.7.0] — non publiée
