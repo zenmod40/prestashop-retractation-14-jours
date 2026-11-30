@@ -348,18 +348,39 @@ class RetractationWorkflow
 
     protected static function l($string)
     {
+        // Langue de la commande : lecture directe du fichier de traduction.
+        // Module::l($s, $src, $locale) fusionne ce fichier dans le cache global
+        // $_MODULES de PrestaShop, commun à toutes les langues : le reste de la
+        // requête (page BO, module appelant) passerait dans cette langue.
+        if (self::$mailIso !== null && self::$mailIso !== 'fr') {
+            static $files = [];
+            $iso = self::$mailIso;
+            if (!isset($files[$iso])) {
+                $files[$iso] = [];
+                $file = _PS_MODULE_DIR_ . 'retractationcommande/translations/' . basename($iso) . '.php';
+                // Lu, pas inclus : include marquerait le fichier pour l'include_once
+                // de PrestaShop et écrirait le $_MODULE global (déclaré global
+                // dans le fichier), d'où la même pollution.
+                if (is_file($file) && preg_match_all("/^\\\$_MODULE\\['([^']+)'\\] = '(.*)';\\s*\$/m", (string) file_get_contents($file), $m)) {
+                    $files[$iso] = array_combine($m[1], $m[2]);
+                }
+            }
+            // Même clé que Translate::getModuleTranslation (source du contrôleur admin d'origine).
+            $key = '<{retractationcommande}prestashop>adminretractationcontroller_' . md5(preg_replace("/\\\\*'/", "\\'", $string));
+
+            return !empty($files[$iso][$key]) ? stripslashes($files[$iso][$key]) : $string;
+        }
+
         static $module = null;
         if ($module === null) {
             $module = Module::getInstanceByName('retractationcommande');
         }
 
-        // Même clé de traduction qu'avant l'extraction (contrôleur admin), dans
-        // la langue de la commande et non dans celle de l'employé.
-        return $module ? $module->l($string, 'adminretractationcontroller', self::$mailLocale) : $string;
+        return $module ? $module->l($string, 'adminretractationcontroller') : $string;
     }
 
-    /** @var string|null locale des e-mails du geste en cours (langue de la commande) */
-    protected static $mailLocale = null;
+    /** @var string|null langue (iso) des e-mails du geste en cours, celle de la commande */
+    protected static $mailIso = null;
 
     /**
      * Les textes des e-mails (self::l) suivent la langue de la commande.
@@ -367,8 +388,8 @@ class RetractationWorkflow
     protected static function useOrderLanguage(RetractationRequest $request)
     {
         $order = new Order((int) $request->id_order);
-        $lang = new Language((int) RetractationCommande::getMailLangId((int) $order->id_lang, 'retractation_procedure'));
-        self::$mailLocale = Validate::isLoadedObject($lang) && !empty($lang->locale) ? (string) $lang->locale : null;
+        $iso = Language::getIsoById((int) RetractationCommande::getMailLangId((int) $order->id_lang, 'retractation_procedure'));
+        self::$mailIso = $iso ? (string) $iso : null;
     }
 
     /**

@@ -12,7 +12,7 @@ Toutes les évolutions notables du module. Format inspiré de [Keep a Changelog]
 - **Le délai de 14 jours démarre à la réception, plus à la préparation.** PrestaShop renseigne la « date de livraison » d'une commande dès l'état « En cours de préparation » ou « Expédié ». Le module s'en servait : le délai pouvait démarrer plusieurs jours avant la réception du colis, et le bouton disparaître alors que le client était encore dans son délai légal. Le délai court désormais depuis l'entrée de la commande dans un état « Livré » de l'onglet Mapping des statuts (à défaut, l'état natif Livré).
 - **Mapping automatique des statuts plus juste.** La détection classait « Livré » les états « En cours de préparation », « Expédié » et « En attente de paiement à la livraison ». Seuls les états qui désignent une réception sont maintenant classés « Livré » ; « Expédié » et les états de transport passent en « Expédié ». La mise à jour corrige le mapping des boutiques déjà installées et garde les états ajoutés à la main ; vérifiez l'onglet Mapping des statuts après la mise à jour.
 - **Règles par groupe : les réglages ne se perdent plus à l'enregistrement.** Dès qu'un champ « Conditions » ou « Procédure de retour » était rempli avec l'éditeur, l'enregistrement rendait le jeu de règles illisible et tous les groupes revenaient sans message au jeu par défaut. Les règles enregistrées en 1.5 ou 1.6 avec un texte mis en forme sont à ressaisir.
-
+- **Boutiques installées en 1.0 à 1.3 : les demandes s'enregistrent de nouveau.** Les mises à jour suivantes n'avaient jamais ajouté certaines colonnes de la table des demandes, et tout dépôt échouait. La mise à jour 1.7.1 les crée.
 - **Une seule demande par envoi, même en double.** Deux envois simultanés pour la même commande (double clic, deux onglets) créaient deux demandes et deux retours produits pour les mêmes articles. Les dépôts d'une même commande sont maintenant traités l'un après l'autre.
 - **Thème Hummingbird (PS 8.1+ et 9) : l'encart de rétractation s'affiche sur le détail de la commande**, avec le bouton et le statut de la demande, côté client connecté comme en suivi de commande invité.
 - **Suivi de commande invité : le bouton « Se rétracter » fonctionne.** Il s'affichait mais ne réagissait pas au clic.
@@ -30,6 +30,7 @@ Toutes les évolutions notables du module. Format inspiré de [Keep a Changelog]
 - **Adresse de retour : « & » ne s'affiche plus « &amp; »** dans l'e-mail, l'accusé et le bon de retour.
 - **CSS personnalisé : le sélecteur « > » fonctionne**, il était enregistré sous une forme que le navigateur ignorait.
 - **PS 1.7.6 à 1.7.8 : l'heure apparaît sur l'accusé et le bon de retour**, elle était perdue.
+- **Traductions complétées** en anglais, allemand, espagnol, italien, néerlandais, polonais et portugais pour tout ce que voit le client : formulaire, accusé de réception, rappel des droits, bons de retour, messages d'erreur et e-mails du service client. Les libellés de la page de configuration restent en français.
 - **Plus d'avertissement PHP « constant already defined » lors de la génération d'un PDF** (mode debug).
 - **Un geste SAV n'est plus annulé par la fin d'un dépôt.** Si le service client traitait une demande pendant que le dépôt du client finissait d'enregistrer ses photos ou son accusé PDF, le statut pouvait revenir à « À vérifier ».
 
