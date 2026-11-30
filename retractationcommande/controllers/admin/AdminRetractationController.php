@@ -86,6 +86,32 @@ class AdminRetractationController extends ModuleAdminController
         $this->actions = ['view'];
     }
 
+    /**
+     * Une demande est une preuve légale (L221-21) : seuls les gestes SAV de
+     * postProcess, qui passent par RetractationWorkflow et l'historique, la
+     * modifient. Les actions génériques héritées (submitAdd…, delete…,
+     * bulkdelete, status) sont refusées même sans bouton qui y mène.
+     */
+    public function initProcess()
+    {
+        parent::initProcess();
+        if (in_array($this->action, ['new', 'save', 'delete', 'bulkdelete', 'status', 'bulkenableSelection', 'bulkdisableSelection'], true)) {
+            $this->action = '';
+            $this->display = '';
+            $this->errors[] = $this->l('Action non autorisée : une demande de rétractation ne se modifie que par les gestes SAV de sa fiche.');
+        }
+    }
+
+    public function processSave()
+    {
+        return false;
+    }
+
+    public function processDelete()
+    {
+        return false;
+    }
+
     public static function getStatusLabels()
     {
         return RetractationRequest::getAdminStatusLabels();

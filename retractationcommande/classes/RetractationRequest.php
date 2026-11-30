@@ -318,8 +318,12 @@ class RetractationRequest extends ObjectModel
         $blocked = [];
 
         // Mots-clés multilingues par rôle.
-        $kwDelivered = ['livr', 'deliver', 'entreg', 'conseg', 'gelief', 'zugestellt', 'dostarcz'];
-        $kwShipped = ['expédi', 'expedi', 'shipped', 'envoy', 'spedi', 'versand', 'verzonden', 'enviad', 'wysł', 'wysy', 'en transit', 'in transit'];
+        // « Livré » = réception effective : participes passés seulement
+        // (« livraison », « delivery », « entrega » désignent aussi le paiement
+        // à la livraison ou le transport en cours).
+        $kwDelivered = ['livré', 'livree', 'livrée', 'delivered', 'entregado', 'entregue', 'consegnato', 'geliefert', 'zugestellt', 'bezorgd', 'afgeleverd', 'dostarczon'];
+        $kwNotDelivered = ['paiement à la livraison', 'paiement a la livraison', 'cash on delivery', 'contra entrega', 'contrareembolso', 'contrassegno', 'nachnahme', 'rembours', 'en cours de livraison', 'out for delivery', 'en livraison', 'pobraniem', 'à livrer', 'a livrer', 'to be delivered', 'not delivered', 'non livr'];
+        $kwShipped = ['expédi', 'expedi', 'shipped', 'envoy', 'spedi', 'versand', 'verzonden', 'enviad', 'wysł', 'wysy', 'en transit', 'in transit', 'en cours de livraison', 'en livraison', 'out for delivery'];
         $kwBlocked = ['annul', 'rembours', 'cancel', 'refund', 'erreur', 'error', 'litige', 'storn',
             'errore', 'reembols', 'rimbors', 'devol', 'geannul', 'terugbet', 'anulow', 'zwrot', 'błąd', 'fout'];
 
@@ -331,8 +335,9 @@ class RetractationRequest extends ObjectModel
                 $blocked[] = $id;
                 continue; // un état bloquant n'est ni livré ni expédié
             }
-            // "Livré" : drapeau natif delivery OU mot-clé de livraison.
-            if ($s['delivery'] || self::nameMatches($name, $kwDelivered)) {
+            // "Livré" : mot-clé de réception. Le drapeau natif `delivery` n'est
+            // pas un critère : il vaut 1 dès « En cours de préparation ».
+            if (self::nameMatches($name, $kwDelivered) && !self::nameMatches($name, $kwNotDelivered)) {
                 $delivered[] = $id;
                 continue;
             }
@@ -404,31 +409,32 @@ class RetractationRequest extends ObjectModel
 
     /**
      * Date de livraison effective servant de départ au délai de 14 jours :
-     *  1) la date native delivery_date (référence légale), si présente ;
-     *  2) sinon, la date d'entrée dans un état mappé "Livré" (order_history),
-     *     pour les boutiques dont l'état "livré" n'a pas le drapeau natif.
+     * la date d'entrée dans un état mappé « Livré » (order_history), à défaut
+     * de mapping l'état natif Livré (PS_OS_DELIVERED).
+     *
+     * Order::delivery_date n'est PAS utilisée : le cœur la pose à l'entrée de
+     * tout état au drapeau `delivery` (« bon de livraison »), donc dès
+     * « En cours de préparation » et « Expédié », avant la réception (L221-18).
      *
      * @return string|null date Y-m-d H:i:s ou null si non livrée
      */
     public static function getEffectiveDeliveryDate(Order $order)
     {
-        if (self::isRealDeliveryDate($order->delivery_date)) {
-            return $order->delivery_date;
-        }
-
         $deliveredStates = self::getMappedStates('RETRACTATION_DELIVERED_STATES');
-        if ($deliveredStates) {
-            $date = Db::getInstance()->getValue(
-                'SELECT MIN(`date_add`) FROM `' . _DB_PREFIX_ . 'order_history`
-                 WHERE `id_order` = ' . (int) $order->id . '
-                   AND `id_order_state` IN (' . implode(',', array_map('intval', $deliveredStates)) . ')'
-            );
-            if (self::isRealDeliveryDate($date)) {
-                return $date;
-            }
+        if (!$deliveredStates && (int) Configuration::get('PS_OS_DELIVERED')) {
+            $deliveredStates = [(int) Configuration::get('PS_OS_DELIVERED')];
+        }
+        if (!$deliveredStates) {
+            return null;
         }
 
-        return null;
+        $date = Db::getInstance()->getValue(
+            'SELECT MIN(`date_add`) FROM `' . _DB_PREFIX_ . 'order_history`
+             WHERE `id_order` = ' . (int) $order->id . '
+               AND `id_order_state` IN (' . implode(',', array_map('intval', $deliveredStates)) . ')'
+        );
+
+        return self::isRealDeliveryDate($date) ? $date : null;
     }
 
     /**

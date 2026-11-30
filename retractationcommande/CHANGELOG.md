@@ -2,6 +2,16 @@
 
 Toutes les évolutions notables du module. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/).
 
+## [1.7.1] — non publiée
+
+### Corrigé
+- **Le délai de 14 jours démarre à la réception, plus à la préparation.** PrestaShop renseigne la « date de livraison » d'une commande dès l'état « En cours de préparation » ou « Expédié ». Le module s'en servait : le délai pouvait démarrer plusieurs jours avant la réception du colis, et le bouton disparaître alors que le client était encore dans son délai légal. Le délai court désormais depuis l'entrée de la commande dans un état « Livré » de l'onglet Mapping des statuts (à défaut, l'état natif Livré).
+- **Mapping automatique des statuts plus juste.** La détection classait « Livré » les états « En cours de préparation », « Expédié » et « En attente de paiement à la livraison ». Seuls les états qui désignent une réception sont maintenant classés « Livré » ; « Expédié » et les états de transport passent en « Expédié ». La mise à jour corrige le mapping des boutiques déjà installées et garde les états ajoutés à la main ; vérifiez l'onglet Mapping des statuts après la mise à jour.
+- **Règles par groupe : les réglages ne se perdent plus à l'enregistrement.** Dès qu'un champ « Conditions » ou « Procédure de retour » était rempli avec l'éditeur, l'enregistrement rendait le jeu de règles illisible et tous les groupes revenaient sans message au jeu par défaut. Les règles enregistrées en 1.5 ou 1.6 avec un texte mis en forme sont à ressaisir.
+
+### Sécurité
+- **Une demande ne se modifie plus que par les gestes SAV.** Les actions génériques du back-office (enregistrement direct, suppression) restaient accessibles par une adresse construite à la main à un employé qui avait les droits de modification ou de suppression : elles permettaient de réécrire ou d'effacer une demande sans historique. Elles sont désormais refusées ; la demande et son historique restent la preuve de l'accusé de réception.
+
 ## [1.7.0] — non publiée
 
 ### Ajouté

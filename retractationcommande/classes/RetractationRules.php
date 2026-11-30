@@ -59,7 +59,14 @@ class RetractationRules
     {
         self::$cache = [];
 
-        return Configuration::updateValue(self::CONFIG_KEY, json_encode($rules, JSON_UNESCAPED_UNICODE), true);
+        // Champs HTML purifiés un par un à la saisie : le JSON lui-même ne passe
+        // pas par le purificateur (html=false), qui le rendrait indécodable.
+        // Les JSON_HEX_* ne laissent aucun < ni & au strip_tags de pSQL.
+        return Configuration::updateValue(
+            self::CONFIG_KEY,
+            json_encode($rules, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
+            false
+        );
     }
 
     /**

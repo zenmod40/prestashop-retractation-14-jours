@@ -42,7 +42,7 @@ class RetractationCommande extends Module
     {
         $this->name = 'retractationcommande';
         $this->tab = 'administration';
-        $this->version = '1.7.0';
+        $this->version = '1.7.1';
         $this->author = 'ZM40';
         $this->need_instance = 0;
         $this->ps_versions_compliancy = ['min' => '1.7.6.0', 'max' => '9.99.99'];
@@ -1236,11 +1236,11 @@ HTML;
             $cats = $g['excluded_cats'] ?? [];
             $rules[(int) $idGroup] = [
                 'days' => max(0, (int) ($g['days'] ?? 0)),
-                'link_label' => trim((string) ($g['link_label'] ?? '')),
-                'form_title' => trim((string) ($g['form_title'] ?? '')),
-                'form_intro' => trim((string) ($g['form_intro'] ?? '')),
-                'conditions_text' => (string) ($g['conditions_text'] ?? ''),
-                'procedure_text' => (string) ($g['procedure_text'] ?? ''),
+                'link_label' => trim(strip_tags((string) ($g['link_label'] ?? ''))),
+                'form_title' => trim(strip_tags((string) ($g['form_title'] ?? ''))),
+                'form_intro' => trim(strip_tags((string) ($g['form_intro'] ?? ''))),
+                'conditions_text' => Tools::purifyHTML((string) ($g['conditions_text'] ?? '')),
+                'procedure_text' => Tools::purifyHTML((string) ($g['procedure_text'] ?? '')),
                 'excluded_cats' => $this->sanitizeIdList(implode(',', is_array($cats) ? $cats : [])),
                 'excluded_products' => $this->sanitizeIdList($g['excluded_products'] ?? ''),
             ];
