@@ -41,7 +41,7 @@
   <table width="100%" cellpadding="3" style="font-size: 9.5pt; margin-top: 6px; border-top: 1px solid #eee;">
     <tr>
       <td width="20%"><strong>{l s='Adresse de retour' mod='retractationcommande'}</strong></td>
-      <td width="80%">{$rc_return_address|escape:'html':'UTF-8'|nl2br nofilter}</td>
+      <td width="80%">{$rc_return_address_html nofilter}</td>
     </tr>
   </table>
 {/if}
@@ -121,7 +121,7 @@
 
 {if $rc_message}
   <h3 style="font-size: 11pt;">{l s='Message du consommateur' mod='retractationcommande'}</h3>
-  <p style="font-size: 9.5pt;">{$rc_message|nl2br}</p>
+  <p style="font-size: 9.5pt;">{$rc_message_html nofilter}</p>
 {/if}
 
 <h3 style="font-size: 11pt;">{l s='Suite de la procédure' mod='retractationcommande'}</h3>

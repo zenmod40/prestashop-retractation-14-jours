@@ -34,7 +34,7 @@ class RetractationCommandeFormulaireModuleFrontController extends ModuleFrontCon
         parent::initContent();
 
         $isLogged = $this->context->customer->isLogged();
-        $guestOrder = null;
+        $guestOrders = [];
         $guestError = null;
         // Jeu de règles du client connecté (groupe par défaut) ; jeu par défaut
         // pour un visiteur (le parcours invité ne connaît pas encore le client).
@@ -49,23 +49,25 @@ class RetractationCommandeFormulaireModuleFrontController extends ModuleFrontCon
             if (is_string($result)) {
                 $guestError = $result;
             } else {
-                $guestOrder = $result;
+                $guestOrders = $result;
                 // La commande désigne son client : ses règles priment sur
                 // celles du visiteur anonyme.
-                $rule = RetractationRules::forOrder(new Order((int) $guestOrder['id_order']));
+                $rule = RetractationRules::forOrder(new Order((int) $guestOrders[0]['id_order']));
             }
         }
 
         $this->context->smarty->assign([
             'rc_is_logged' => $isLogged,
             'rc_orders' => $isLogged ? $this->getCustomerOrdersList($rule['legal']) : [],
-            'rc_guest_order' => $guestOrder,
+            'rc_guest_orders' => $guestOrders,
             'rc_guest_error' => $guestError,
             'rc_guest_email' => Tools::getValue('guest_email', ''),
             'rc_guest_reference' => Tools::getValue('guest_reference', ''),
             'rc_delay_days' => $rule['days'],
             'rc_legal' => $rule['legal'],
             'rc_rule' => $rule,
+            // Échappé ici : en front, |escape:'html' ne fait rien sous nofilter.
+            'rc_form_intro_html' => nl2br(htmlspecialchars((string) $rule['form_intro'], ENT_QUOTES, 'UTF-8')),
             'rc_login_url' => $this->context->link->getPageLink('authentication', true, null,
                 'back=' . urlencode($this->context->link->getModuleLink('retractationcommande', 'formulaire', []))),
         ]);
@@ -151,7 +153,7 @@ class RetractationCommandeFormulaireModuleFrontController extends ModuleFrontCon
     /**
      * Recherche d'une commande en parcours invité.
      *
-     * @return array|string données commande ou message d'erreur
+     * @return array|string commandes de la référence (au moins une) ou message d'erreur
      */
     protected function findGuestOrder($email, $reference)
     {
@@ -165,13 +167,19 @@ class RetractationCommandeFormulaireModuleFrontController extends ModuleFrontCon
             return $genericError;
         }
 
-        /** @var Order|false $order */
-        $order = Order::getByReference($reference)->getFirst();
+        // Toutes les commandes de la référence (panier éclaté en plusieurs
+        // commandes) pour cet e-mail, dans la boutique courante.
+        $rows = Db::getInstance()->executeS(
+            'SELECT o.`id_order` FROM `' . _DB_PREFIX_ . 'orders` o
+             INNER JOIN `' . _DB_PREFIX_ . 'customer` c ON c.`id_customer` = o.`id_customer`
+             WHERE o.`reference` = \'' . pSQL($reference) . '\'
+               AND c.`email` = \'' . pSQL($email) . '\'
+               AND o.`id_shop` = ' . (int) $this->context->shop->id . '
+             ORDER BY o.`id_order` ASC'
+        );
+        $order = $rows ? new Order((int) $rows[0]['id_order']) : null;
         $customer = $order && Validate::isLoadedObject($order) ? new Customer((int) $order->id_customer) : null;
-        if (!$customer
-            || !Validate::isLoadedObject($customer)
-            || Tools::strtolower($customer->email) !== Tools::strtolower($email)
-            || (int) $order->id_shop !== (int) $this->context->shop->id) {
+        if (!$customer || !Validate::isLoadedObject($customer)) {
             // Message générique : ne pas révéler l'existence d'une référence.
             $this->guestFailures(true);
 
@@ -184,18 +192,23 @@ class RetractationCommandeFormulaireModuleFrontController extends ModuleFrontCon
             return $this->module->l('Cette commande est rattachée à un compte client. Connectez-vous pour exercer votre droit de rétractation.', 'formulaire');
         }
 
-        $eligibility = RetractationRequest::getOrderEligibility($order);
-        $existing = RetractationRequest::getByOrder((int) $order->id);
+        $list = [];
+        foreach ($rows as $row) {
+            $order = new Order((int) $row['id_order']);
+            $eligibility = RetractationRequest::getOrderEligibility($order);
+            $existing = RetractationRequest::getByOrder((int) $order->id);
+            $list[] = [
+                'id_order' => (int) $order->id,
+                'reference' => $order->reference,
+                'date' => Tools::displayDate($order->date_add),
+                'eligible' => $eligibility['eligible'],
+                'deadline_text' => $eligibility['deadline_text'],
+                'reason' => $eligibility['reason'],
+                'status_label' => $existing ? $this->module->getStatusLabel($existing['status']) : '',
+                'token' => $this->module->getOrderToken($order),
+            ];
+        }
 
-        return [
-            'id_order' => (int) $order->id,
-            'reference' => $order->reference,
-            'date' => Tools::displayDate($order->date_add),
-            'eligible' => $eligibility['eligible'],
-            'deadline_text' => $eligibility['deadline_text'],
-            'reason' => $eligibility['reason'],
-            'status_label' => $existing ? $this->module->getStatusLabel($existing['status']) : '',
-            'token' => $this->module->getOrderToken($order),
-        ];
+        return $list;
     }
 }

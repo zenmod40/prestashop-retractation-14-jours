@@ -32,6 +32,13 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
 
     public function postProcess()
     {
+        // Envoi plus lourd que post_max_size : PHP vide $_POST et $_FILES, la
+        // demande n'arrive pas. Le dire au client plutôt que de rediriger.
+        if (Tools::strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST'
+            && empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+            $this->jsonExit(['success' => false, 'message' => $this->module->l('Vos photos sont trop lourdes : votre demande n\'a pas été envoyée. Réessayez avec des photos plus légères, ou sans photo.', 'demande')]);
+        }
+
         $action = Tools::getValue('action');
         if ($action === 'form' || $action === 'confirm') {
             // Un avertissement PHP affiché avant le JSON (mode debug, PHP récent)
@@ -136,7 +143,9 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
     protected function updateRequestField(RetractationRequest $request, $field, $value)
     {
         $request->$field = $value;
-        Db::getInstance()->update('retractation_request', [$field => $value === null ? null : pSQL((string) $value)], '`id_retractation_request` = ' . (int) $request->id, 0, true);
+        // pSQL(…, true) : échappement SQL seul, sans le strip_tags de pSQL()
+        // qui couperait un texte au premier « < ».
+        Db::getInstance()->update('retractation_request', [$field => $value === null ? null : pSQL((string) $value, true)], '`id_retractation_request` = ' . (int) $request->id, 0, true);
     }
 
     /**
@@ -222,6 +231,9 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
             'rc_ajax_url' => $this->context->link->getModuleLink('retractationcommande', 'demande', []),
             'rc_allow_photos' => (bool) Configuration::get('RETRACTATION_ALLOW_PHOTOS'),
             'rc_photos_max' => RetractationPhoto::MAX_FILES,
+            'rc_photo_max_size' => RetractationPhoto::getMaxFileSize(),
+            'rc_photo_max_mo' => round(RetractationPhoto::getMaxFileSize() / 1048576, 1),
+            'rc_post_max_size' => RetractationPhoto::getMaxPostSize(),
         ]);
 
         $this->jsonExit([
@@ -245,7 +257,9 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
         }
 
         // RC-01 : le motif est du texte brut (recopié dans le retour natif).
-        $message = Tools::substr(trim(strip_tags((string) Tools::getValue('rc_message'))), 0, 2000);
+        // Pas de strip_tags : il tronquait le texte au premier « < » ; toutes les
+        // sorties échappent ce champ (retour natif, e-mails, PDF, BO).
+        $message = Tools::substr(trim((string) Tools::getValue('rc_message')), 0, 2000);
         if ($message && !Validate::isCleanHtml($message)) {
             $this->ajaxFail($this->module->l('Le message contient des caractères non autorisés.', 'demande'));
         }
@@ -316,6 +330,10 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
             $this->ajaxFail($this->module->l('Impossible d\'enregistrer la demande. Merci de contacter le service client.', 'demande'));
         }
         RetractationWorkflow::logHistory($request->id, '', RetractationRequest::STATUS_PENDING, 0, 'front');
+        if ($message !== '') {
+            // add() passe le motif dans pSQL(), qui le tronque au premier « < ».
+            $this->updateRequestField($request, 'message', $message);
+        }
 
         // Retour natif PrestaShop (SAV > Retours produits), créé après la
         // demande : un échec d'enregistrement ne laisse pas de retour orphelin.
@@ -372,9 +390,14 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
             $successMessage = $this->module->l('Votre rétractation a bien été enregistrée sous la référence %s. Un accusé de réception vous a été envoyé par email. Votre commande n\'ayant pas encore été expédiée, aucun retour de produit ne sera nécessaire : après vérification, l\'expédition sera annulée et vous serez remboursé(e).', 'demande');
         }
 
+        $successMessage = sprintf($successMessage, $request->reference);
+        if (RetractationPhoto::$lastSkipped > 0) {
+            $successMessage .= ' ' . sprintf($this->module->l('%d photo(s) n\'ont pas pu être jointe(s) (format ou poids non accepté) : vous pourrez les transmettre au service client.', 'demande'), RetractationPhoto::$lastSkipped);
+        }
+
         $this->jsonExit([
             'success' => true,
-            'message' => sprintf($successMessage, $request->reference),
+            'message' => $successMessage,
             'pdf_url' => $pdfFilename ? $this->context->link->getModuleLink('retractationcommande', 'demande', [
                 'action' => 'pdf',
                 'id_order' => (int) $order->id,
@@ -458,6 +481,10 @@ class RetractationCommandeDemandeModuleFrontController extends ModuleFrontContro
             'rc_customer' => $this->getOrderCustomer($order),
             'rc_address' => $address,
             'rc_message' => $request->message,
+            // Échappés ici : en front, |escape:'html' ne fait rien quand
+            // l'échappement automatique est actif, et nofilter le coupe.
+            'rc_message_html' => nl2br(htmlspecialchars((string) $request->message, ENT_QUOTES, 'UTF-8')),
+            'rc_return_address_html' => nl2br(htmlspecialchars((string) $this->getReturnAddress(), ENT_QUOTES, 'UTF-8')),
             'rc_logo_path' => $this->getShopLogoPath(),
             'rc_shop_name' => Configuration::get('PS_SHOP_NAME'),
             'rc_shop_address' => $this->getShopAddress(),

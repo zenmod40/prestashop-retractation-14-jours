@@ -64,7 +64,8 @@
   </table>
 </div>
 
-<form class="retractation-form" method="post" action="{$rc_ajax_url}" enctype="multipart/form-data">
+<form class="retractation-form" method="post" action="{$rc_ajax_url}" enctype="multipart/form-data"
+      data-photo-max="{$rc_photo_max_size|intval}" data-post-max="{$rc_post_max_size|intval}">
   <input type="hidden" name="action" value="confirm">
   <input type="hidden" name="id_order" value="{$rc_order->id|intval}">
   <input type="hidden" name="rtoken" value="{$rc_token}">
@@ -130,23 +131,15 @@
       <label>
         {l s='Photos (facultatif) — pour montrer l\'état du produit et de son emballage' mod='retractationcommande'}
       </label>
-      <div class="retractation-photo-row">
-        <label for="rc_photo_1" class="retractation-photo-label">{l s='Photo 1' mod='retractationcommande'}</label>
-        <input type="file" name="rc_photos[]" id="rc_photo_1" class="form-control-file"
-               accept="image/jpeg,image/png,image/webp,image/gif">
-      </div>
-      <div class="retractation-photo-row">
-        <label for="rc_photo_2" class="retractation-photo-label">{l s='Photo 2' mod='retractationcommande'}</label>
-        <input type="file" name="rc_photos[]" id="rc_photo_2" class="form-control-file"
-               accept="image/jpeg,image/png,image/webp,image/gif">
-      </div>
-      <div class="retractation-photo-row">
-        <label for="rc_photo_3" class="retractation-photo-label">{l s='Photo 3' mod='retractationcommande'}</label>
-        <input type="file" name="rc_photos[]" id="rc_photo_3" class="form-control-file"
-               accept="image/jpeg,image/png,image/webp,image/gif">
-      </div>
+      {for $i=1 to $rc_photos_max}
+        <div class="retractation-photo-row">
+          <label for="rc_photo_{$i}" class="retractation-photo-label">{l s='Photo' mod='retractationcommande'} {$i}</label>
+          <input type="file" name="rc_photos[]" id="rc_photo_{$i}" class="form-control-file"
+                 accept="image/jpeg,image/png,image/webp,image/gif">
+        </div>
+      {/for}
       <small class="form-text text-muted">
-        {l s='Jusqu\'à' mod='retractationcommande'} {$rc_photos_max} {l s='photos, 4 Mo maximum chacune (JPG, PNG, WebP, GIF). Ce n\'est pas obligatoire.' mod='retractationcommande'}
+        {l s='Jusqu\'à' mod='retractationcommande'} {$rc_photos_max} {l s='photos,' mod='retractationcommande'} {$rc_photo_max_mo} {l s='Mo maximum chacune (JPG, PNG, WebP, GIF). Ce n\'est pas obligatoire.' mod='retractationcommande'}
       </small>
     </div>
   {/if}

@@ -10,6 +10,12 @@ Toutes les évolutions notables du module. Format inspiré de [Keep a Changelog]
 - **Règles par groupe : les réglages ne se perdent plus à l'enregistrement.** Dès qu'un champ « Conditions » ou « Procédure de retour » était rempli avec l'éditeur, l'enregistrement rendait le jeu de règles illisible et tous les groupes revenaient sans message au jeu par défaut. Les règles enregistrées en 1.5 ou 1.6 avec un texte mis en forme sont à ressaisir.
 
 - **Une seule demande par envoi, même en double.** Deux envois simultanés pour la même commande (double clic, deux onglets) créaient deux demandes et deux retours produits pour les mêmes articles. Les dépôts d'une même commande sont maintenant traités l'un après l'autre.
+- **Thème Hummingbird (PS 8.1+ et 9) : l'encart de rétractation s'affiche sur le détail de la commande**, avec le bouton et le statut de la demande, côté client connecté comme en suivi de commande invité.
+- **Suivi de commande invité : le bouton « Se rétracter » fonctionne.** Il s'affichait mais ne réagissait pas au clic.
+- **Commande éclatée en plusieurs commandes sous une même référence** (transporteurs ou entrepôts différents) : le parcours sans compte affiche chacune d'elles, plus seulement la première.
+- **Photos trop lourdes : la demande n'est plus perdue en silence.** Le poids des photos est contrôlé avant l'envoi, selon les limites réelles du serveur, et le client peut corriger sans ressaisir sa demande. Si l'envoi dépasse malgré tout la limite du serveur, le client lit pourquoi rien n'a été envoyé. Une photo écartée (format ou poids) est signalée dans le message de confirmation. Le formulaire propose bien 4 photos, comme annoncé.
+- **Motif du client conservé en entier.** Un « < » dans le texte (« taille <3 ») coupait tout ce qui suivait, dans la demande, l'accusé de réception et l'e-mail au service client. L'accusé PDF n'affiche plus non plus « <br /> » en toutes lettres dans un motif sur plusieurs lignes.
+- **Plus d'avertissement PHP « constant already defined » lors de la génération d'un PDF** (mode debug).
 - **Un geste SAV n'est plus annulé par la fin d'un dépôt.** Si le service client traitait une demande pendant que le dépôt du client finissait d'enregistrer ses photos ou son accusé PDF, le statut pouvait revenir à « À vérifier ».
 
 ### Sécurité

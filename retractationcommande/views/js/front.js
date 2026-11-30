@@ -186,6 +186,20 @@
     );
   }
 
+  /* Erreur affichée dans le formulaire, sans le fermer : le client corrige
+     (photo plus légère) ou réessaie sans tout ressaisir. */
+  function formError(form, message) {
+    var box = form.querySelector('.retractation-form-error');
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'alert alert-danger retractation-alert retractation-form-error';
+      box.setAttribute('role', 'alert');
+      form.insertBefore(box, form.firstChild);
+    }
+    box.textContent = message;
+    box.scrollIntoView({ block: 'nearest' });
+  }
+
   function fetchForm(idOrder, rtoken) {
     showLoading();
     var url = cfg.ajaxUrl + (cfg.ajaxUrl.indexOf('?') === -1 ? '?' : '&') +
@@ -208,6 +222,32 @@
     e.preventDefault();
     var form = e.target;
     var submitBtn = form.querySelector('[type="submit"]');
+    function enableSubmit() {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('disabled');
+      }
+    }
+
+    // Poids des photos contrôlé avant l'envoi : au-delà des limites du
+    // serveur, PHP perdrait toute la demande, pas seulement la photo.
+    var photoMax = parseInt(form.getAttribute('data-photo-max'), 10) || 0;
+    var postMax = parseInt(form.getAttribute('data-post-max'), 10) || 0;
+    var total = 0;
+    var tooBig = false;
+    form.querySelectorAll('input[type="file"]').forEach(function (input) {
+      Array.prototype.forEach.call(input.files || [], function (f) {
+        total += f.size;
+        if (photoMax && f.size > photoMax) {
+          tooBig = true;
+        }
+      });
+    });
+    if (tooBig || (postMax && total > postMax * 0.9)) {
+      formError(form, cfg.labels.photos_too_big);
+      return;
+    }
+
     if (submitBtn) {
       submitBtn.disabled = true;
       submitBtn.classList.add('disabled');
@@ -242,14 +282,14 @@
               b.replaceWith(buildBadge(cfg.labels.pending));
             });
         } else {
-          showError(data.message || cfg.labels.error);
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.classList.remove('disabled');
-          }
+          formError(form, data.message || cfg.labels.error);
+          enableSubmit();
         }
       })
-      .catch(function () { showError(cfg.labels.error); });
+      .catch(function () {
+        formError(form, cfg.labels.error);
+        enableSubmit();
+      });
   }
 
   /* ------------------------------------------------------------------ */

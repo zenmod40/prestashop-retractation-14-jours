@@ -33,8 +33,29 @@ class RetractationPhoto
      * @param int $idRequest
      * @return array<int, string> noms de fichiers stockés
      */
+    /** @var int photos envoyées mais écartées au dernier storeUploaded() */
+    public static $lastSkipped = 0;
+
+    /**
+     * Poids maximal réel d'une photo : la limite du module, ou celle de PHP
+     * (upload_max_filesize) si elle est plus basse.
+     */
+    public static function getMaxFileSize()
+    {
+        $php = (int) Tools::getOctets(ini_get('upload_max_filesize'));
+
+        return $php > 0 ? min(self::MAX_SIZE, $php) : self::MAX_SIZE;
+    }
+
+    /** Poids maximal de tout l'envoi (post_max_size), 0 si illimité. */
+    public static function getMaxPostSize()
+    {
+        return max(0, (int) Tools::getOctets(ini_get('post_max_size')));
+    }
+
     public static function storeUploaded($field, $idRequest)
     {
+        self::$lastSkipped = 0;
         if (empty($_FILES[$field]) || !isset($_FILES[$field]['name'])) {
             return [];
         }
@@ -48,6 +69,11 @@ class RetractationPhoto
 
         $dir = self::getStorageDir();
         $saved = [];
+
+        $sent = 0;
+        foreach ($errs as $err) {
+            $sent += (int) $err !== UPLOAD_ERR_NO_FILE ? 1 : 0;
+        }
 
         for ($i = 0, $n = count($names); $i < $n; $i++) {
             if (count($saved) >= self::MAX_FILES) {
@@ -92,6 +118,7 @@ class RetractationPhoto
                 $saved[] = $filename;
             }
         }
+        self::$lastSkipped = max(0, $sent - count($saved));
 
         return $saved;
     }

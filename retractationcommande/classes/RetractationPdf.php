@@ -28,12 +28,6 @@ class RetractationPdf
      */
     public static function generate($html, $idRequest, $appendHtml = null, $prefix = 'accuse_retractation')
     {
-        // Sans cette constante, une erreur TCPDF fait un die() qui coupe la
-        // réponse au client ; avec, elle lève une exception que l'appelant
-        // intercepte et consigne. Sans effet si TCPDF est déjà chargé.
-        if (!defined('K_TCPDF_THROW_EXCEPTION_ERROR')) {
-            define('K_TCPDF_THROW_EXCEPTION_ERROR', true);
-        }
         if (!class_exists('TCPDF')) {
             return null;
         }
@@ -42,7 +36,17 @@ class RetractationPdf
         $prefix = preg_replace('/[^a-z0-9_]/i', '', (string) $prefix) ?: 'accuse_retractation';
         $filename = sprintf('%s_%d_%s.pdf', $prefix, (int) $idRequest, Tools::passwdGen(12, 'ALPHANUMERIC'));
 
-        $pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8');
+        // TCPDF::Error() fait un die() qui couperait la réponse au client :
+        // ici il lève une exception, que l'appelant intercepte et consigne.
+        // (La constante K_TCPDF_THROW_EXCEPTION_ERROR ne peut pas servir : la
+        // config TCPDF de PrestaShop la définit à false sans garde.)
+        $pdf = new class('P', 'mm', 'A4', true, 'UTF-8') extends TCPDF {
+            public function Error($msg)
+            {
+                $this->_destroy(true);
+                throw new Exception('TCPDF ERROR: ' . $msg);
+            }
+        };
         $pdf->SetCreator(Configuration::get('PS_SHOP_NAME'));
         $pdf->SetAuthor(Configuration::get('PS_SHOP_NAME'));
         $pdf->SetTitle('Accusé de réception — rétractation');

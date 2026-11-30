@@ -24,7 +24,7 @@
         {l s='à compter du lendemain de la livraison pour vous rétracter, sans avoir à motiver votre décision. Si ce délai expire un samedi, un dimanche ou un jour férié, il est prolongé jusqu\'au premier jour ouvrable suivant.' mod='retractationcommande'}
       </p>
     {elseif $rc_rule.form_intro}
-      <p>{$rc_rule.form_intro|escape:'html'|nl2br nofilter}</p>
+      <p>{$rc_form_intro_html nofilter}</p>
     {else}
       <p>
         {l s='Vous disposez de' mod='retractationcommande'}
@@ -122,7 +122,7 @@
         </div>
       </form>
 
-      {if $rc_guest_order}
+      {foreach $rc_guest_orders as $rc_guest_order}
         <div class="retractation-guest-result">
           <h3 class="h4">{l s='Commande' mod='retractationcommande'} {$rc_guest_order.reference} — {$rc_guest_order.date}</h3>
           {if $rc_guest_order.status_label}
@@ -147,7 +147,7 @@
             </p>
           {/if}
         </div>
-      {/if}
+      {/foreach}
     {/if}
 
     {if $rc_legal}

@@ -1420,7 +1420,7 @@ document.querySelectorAll("#rc-groups-form .rc-grp-mode").forEach(function(sel){
     public function hookActionFrontControllerSetMedia($params)
     {
         $controller = $this->context->controller;
-        $pages = ['history', 'order-detail', 'module-retractationcommande-formulaire'];
+        $pages = ['history', 'order-detail', 'guest-tracking', 'module-retractationcommande-formulaire'];
         if (!isset($controller->php_self) || !in_array($controller->php_self, $pages, true)) {
             return;
         }
@@ -1444,6 +1444,7 @@ document.querySelectorAll("#rc-groups-form .rc-grp-mode").forEach(function(sel){
                     'button' => $legal ? $this->l('Se rétracter') : $this->l('Demander un retour'),
                     'loading' => $this->l('Chargement…'),
                     'error' => $this->l('Une erreur est survenue. Merci de réessayer ou de contacter le service client.'),
+                    'photos_too_big' => $this->l('Une ou plusieurs photos sont trop lourdes. Choisissez des photos plus légères, ou envoyez votre demande sans photo.'),
                     'pending' => $this->getStatusLabel(RetractationRequest::STATUS_PENDING, $legal),
                     'success_title' => $legal ? $this->l('Rétractation enregistrée') : $this->l('Demande de retour enregistrée'),
                     'download_pdf' => $this->l('Télécharger l\'accusé de réception (PDF)'),
@@ -1576,6 +1577,21 @@ document.querySelectorAll("#rc-groups-form .rc-grp-mode").forEach(function(sel){
      */
     public function hookDisplayOrderDetail($params)
     {
+        // Hummingbird appelle le hook sans paramètre : la commande est celle que
+        // le contrôleur cœur a assignée APRÈS son contrôle d'appartenance
+        // (client connecté, ou e-mail + référence en suivi invité). Jamais
+        // Tools::getValue('id_order'), qui n'a pas ce contrôle.
+        if (empty($params['order'])) {
+            $tpl = $this->context->smarty->getTemplateVars('order');
+            $idOrder = 0;
+            if ((is_array($tpl) || $tpl instanceof ArrayAccess) && isset($tpl['details'])) {
+                $details = $tpl['details'];
+                $idOrder = (is_array($details) || $details instanceof ArrayAccess) && isset($details['id']) ? (int) $details['id'] : 0;
+            }
+            if ($idOrder > 0) {
+                $params['order'] = new Order($idOrder);
+            }
+        }
         if (empty($params['order']) || !Validate::isLoadedObject($params['order'])) {
             return '';
         }
