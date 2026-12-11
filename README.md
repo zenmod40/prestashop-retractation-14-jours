@@ -1,6 +1,6 @@
 # Rétractation Commande — Module PrestaShop 1.7 / 8 / 9
 
-![PrestaShop 1.7 → 9](https://img.shields.io/badge/PrestaShop-1.7%20%E2%86%92%209-blue) [![Téléchargements](https://img.shields.io/github/downloads/zenmod40/prestashop-retractation-14-jours/total.svg)](https://github.com/zenmod40/prestashop-retractation-14-jours/releases) [![Version](https://img.shields.io/github/v/release/zenmod40/prestashop-retractation-14-jours)](https://github.com/zenmod40/prestashop-retractation-14-jours/releases/latest)
+![PrestaShop 1.7 → 9](https://img.shields.io/badge/PrestaShop-1.7%20%E2%86%92%209-blue) [![Téléchargements](https://img.shields.io/github/downloads/zenmod40/retractationcommande/total.svg)](https://github.com/zenmod40/retractationcommande/releases) [![Version](https://img.shields.io/github/v/release/zenmod40/retractationcommande)](https://github.com/zenmod40/retractationcommande/releases/latest)
 ![License: OSL 3.0](https://img.shields.io/badge/License-OSL--3.0-blue)
 
 > **[Page du module sur zm40.com](https://zm40.com/retractation)** · [Documentation](https://zm40.com/retractation/documentation) · [Changelog](https://zm40.com/retractation/changelog)
@@ -20,10 +20,10 @@ gratuite, visible et facilement accessible), applicables au **19 juin 2026**.
 ## Nouveautés v1.4.7 — Correctif filtres back-office & libellé du mapping
 
 ### Corrigé
-- **Erreur 500 sur les filtres de la liste des demandes** : la liste joint les tables `orders` et `customer`, ce qui rendait ambigus les noms de colonnes partagés. Filtrer sur « Référence » ou sur « Demandée le » provoquait une erreur SQL (`Column 'reference'/'date_add' in WHERE is ambiguous`), et la liste restait inaccessible tant que le filtre était mémorisé — les filtres de liste étant stockés dans le cookie employé et non dans le cache PrestaShop, une déconnexion / reconnexion suffit à le purger. Toutes les colonnes issues de la table du module sont désormais explicitement préfixées. Signalé par [@PhenixInfo](https://github.com/PhenixInfo) ([#9](https://github.com/zenmod40/prestashop-retractation-14-jours/issues/9), [#10](https://github.com/zenmod40/prestashop-retractation-14-jours/issues/10)).
+- **Erreur 500 sur les filtres de la liste des demandes** : la liste joint les tables `orders` et `customer`, ce qui rendait ambigus les noms de colonnes partagés. Filtrer sur « Référence » ou sur « Demandée le » provoquait une erreur SQL (`Column 'reference'/'date_add' in WHERE is ambiguous`), et la liste restait inaccessible tant que le filtre était mémorisé — les filtres de liste étant stockés dans le cookie employé et non dans le cache PrestaShop, une déconnexion / reconnexion suffit à le purger. Toutes les colonnes issues de la table du module sont désormais explicitement préfixées. Signalé par [@PhenixInfo](https://github.com/PhenixInfo) ([#9](https://github.com/zenmod40/retractationcommande/issues/9), [#10](https://github.com/zenmod40/retractationcommande/issues/10)).
 
 ### Modifié
-- **Libellé du rôle « Expédié » dans le mapping des statuts** : précisé en « Expédié (colis parti, non encore livré) ». Signalé par [@alexandrebru83](https://github.com/alexandrebru83) ([#11](https://github.com/zenmod40/prestashop-retractation-14-jours/issues/11)).
+- **Libellé du rôle « Expédié » dans le mapping des statuts** : précisé en « Expédié (colis parti, non encore livré) ». Signalé par [@alexandrebru83](https://github.com/alexandrebru83) ([#11](https://github.com/zenmod40/retractationcommande/issues/11)).
 - **Aide de la matrice de mapping** réécrite en liste, et complétée sur le point qui prêtait à confusion : les statuts antérieurs à l'expédition ne se cochent dans aucune colonne, mais **la rétractation y reste possible** (option « Autoriser avant livraison », active par défaut, art. L221-18 dernier alinéa). Le module la traite alors comme une annulation, sans retour de marchandise et avec remboursement intégral.
 - **Cohérence d'édition** : le module est désormais publié sous le seul nom d'éditeur **ZM40** (champ auteur PrestaShop, en-tête du fichier principal, panneau de configuration), l'atelier Magic Garden restant mentionné au titre de l'attribution et du copyright.
 - **Documentation embarquée** : compatibilité corrigée en PrestaShop 1.7.6 → 9.x, et ajout d'une ligne décrivant le cas des statuts laissés non cochés.
@@ -186,7 +186,7 @@ outils habituels et le client suit son retour dans son espace client comme d'hab
 Récupérez le **ZIP prêt à installer**, au choix :
 
 - [**Page du module sur zm40.com**](https://zm40.com/retractation) — présentation, documentation et téléchargement.
-- La dernière [**Release GitHub**](https://github.com/zenmod40/prestashop-retractation-14-jours/releases/latest) — le ZIP est attaché à chaque version, c'est la source de référence.
+- La dernière [**Release GitHub**](https://github.com/zenmod40/retractationcommande/releases/latest) — le ZIP est attaché à chaque version, c'est la source de référence.
 
 Puis :
 
