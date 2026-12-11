@@ -66,6 +66,7 @@ class RetractationCommande extends Module
             && $this->registerHook('displayCustomerAccount')
             && $this->registerHook('moduleRoutes')
             && $this->registerHook('actionAdminReturnListingFieldsModifier')
+            && $this->registerHook('actionEmailSendBefore')
             && $this->registerAdminOrderHooks()
             && Configuration::updateValue('RETRACTATION_SAV_EMAIL', Configuration::get('PS_SHOP_EMAIL'))
             && Configuration::updateValue('RETRACTATION_CREATE_ORDER_RETURN', 1)
@@ -83,6 +84,8 @@ class RetractationCommande extends Module
             && Configuration::updateValue('RETRACTATION_RETURN_INSTRUCTIONS', '', true)
             && Configuration::updateValue('RETRACTATION_RETURN_SLIP', 1)
             && Configuration::updateValue('RETRACTATION_BLANK_SLIP', 1)
+            && Configuration::updateValue('RETRACTATION_ATTACH_CGV', 0)
+            && Configuration::updateValue('RETRACTATION_CGV_CMS_ID', 0)
             && $this->installDefaultStateMapping()
             && $this->installClosedReturnState();
     }
@@ -151,7 +154,7 @@ class RetractationCommande extends Module
             'RETRACTATION_SHOW_FOOTER_LINK', 'RETRACTATION_FOOTER_TARGET', 'RETRACTATION_DELIVERED_STATES', 'RETRACTATION_SHIPPED_STATES', 'RETRACTATION_BLOCKED_STATES',
             'RETRACTATION_EXCLUDED_CATS', 'RETRACTATION_EXCLUDED_PRODUCTS', 'RETRACTATION_PROCEDURE_TEXT',
             'RETRACTATION_CUSTOM_CSS', 'RETRACTATION_ALLOW_PHOTOS', 'RETRACTATION_RETURN_ADDRESS',
-            'RETRACTATION_RETURN_INSTRUCTIONS', 'RETRACTATION_RETURN_SLIP', 'RETRACTATION_BLANK_SLIP', RetractationRules::CONFIG_KEY,
+            'RETRACTATION_RETURN_INSTRUCTIONS', 'RETRACTATION_RETURN_SLIP', 'RETRACTATION_BLANK_SLIP', 'RETRACTATION_ATTACH_CGV', 'RETRACTATION_CGV_CMS_ID', RetractationRules::CONFIG_KEY,
         ] as $key) {
             Configuration::deleteByName($key);
         }
@@ -473,6 +476,8 @@ class RetractationCommande extends Module
                 Configuration::updateValue('RETRACTATION_RETURN_INSTRUCTIONS', Tools::getValue('RETRACTATION_RETURN_INSTRUCTIONS'), true);
                 Configuration::updateValue('RETRACTATION_RETURN_SLIP', (int) Tools::getValue('RETRACTATION_RETURN_SLIP'));
                 Configuration::updateValue('RETRACTATION_BLANK_SLIP', (int) Tools::getValue('RETRACTATION_BLANK_SLIP'));
+                Configuration::updateValue('RETRACTATION_ATTACH_CGV', (int) Tools::getValue('RETRACTATION_ATTACH_CGV'));
+                Configuration::updateValue('RETRACTATION_CGV_CMS_ID', (int) Tools::getValue('RETRACTATION_CGV_CMS_ID'));
                 $output .= $this->displayConfirmation($this->l('Configuration enregistrée.'));
             }
         }
@@ -972,6 +977,29 @@ HTML;
                         ],
                     ],
                     [
+                        'type' => 'switch',
+                        'label' => $this->l('Joindre les CGV en PDF à l\'e-mail de confirmation de commande'),
+                        'name' => 'RETRACTATION_ATTACH_CGV',
+                        'desc' => $this->l('Le contrat doit être confirmé au client sur un support durable, avec vos conditions de vente, les informations sur la rétractation et le formulaire type (art. L221-13 du Code de la consommation). Un lien vers votre site ne suffit pas : la page CGV choisie ci-dessous est jointe en PDF, dans la langue de la commande, à côté de la facture.'),
+                        'values' => [
+                            ['id' => 'cgv_on', 'value' => 1, 'label' => $this->l('Oui')],
+                            ['id' => 'cgv_off', 'value' => 0, 'label' => $this->l('Non')],
+                        ],
+                    ],
+                    [
+                        'type' => 'select',
+                        'label' => $this->l('Page CGV'),
+                        'name' => 'RETRACTATION_CGV_CMS_ID',
+                        'options' => [
+                            'query' => array_merge(
+                                [['id_cms' => 0, 'meta_title' => $this->l('Page des conditions de vente réglée dans PrestaShop (Commandes)')]],
+                                CMS::listCms((int) $this->context->language->id, false, false) ?: []
+                            ),
+                            'id' => 'id_cms',
+                            'name' => 'meta_title',
+                        ],
+                    ],
+                    [
                         'type' => 'textarea',
                         'label' => $this->l('Instructions spécifiques (bon de retour + email)'),
                         'name' => 'RETRACTATION_RETURN_INSTRUCTIONS',
@@ -1013,6 +1041,8 @@ HTML;
             'RETRACTATION_RETURN_INSTRUCTIONS' => Tools::getValue('RETRACTATION_RETURN_INSTRUCTIONS', Configuration::get('RETRACTATION_RETURN_INSTRUCTIONS')),
             'RETRACTATION_RETURN_SLIP' => Tools::getValue('RETRACTATION_RETURN_SLIP', Configuration::get('RETRACTATION_RETURN_SLIP')),
             'RETRACTATION_BLANK_SLIP' => Tools::getValue('RETRACTATION_BLANK_SLIP', Configuration::get('RETRACTATION_BLANK_SLIP')),
+            'RETRACTATION_ATTACH_CGV' => Tools::getValue('RETRACTATION_ATTACH_CGV', Configuration::get('RETRACTATION_ATTACH_CGV')),
+            'RETRACTATION_CGV_CMS_ID' => Tools::getValue('RETRACTATION_CGV_CMS_ID', Configuration::get('RETRACTATION_CGV_CMS_ID')),
         ];
 
         return $helper->generateForm([$form]) . $this->renderCatTreeTweaks();
@@ -1550,6 +1580,68 @@ document.querySelectorAll("#rc-groups-form .rc-grp-mode").forEach(function(sel){
      * On ajoute sa référence, filtrable (la liste joint déjà `orders` sous l'alias o).
      * Le hook passe deux fois : processFilter() (champs seuls) puis getList() (requête).
      */
+    /**
+     * Joint la page CGV en PDF à l'e-mail order_conf (art. L221-13 : contrat
+     * confirmé sur support durable). Ne bloque jamais l'envoi : retourne null
+     * (false annulerait l'e-mail, sur thirty bees comme sur PrestaShop).
+     */
+    public function hookActionEmailSendBefore($params)
+    {
+        if (!isset($params['template']) || $params['template'] !== 'order_conf'
+            || !array_key_exists('fileAttachment', $params)) {
+            return null;
+        }
+        try {
+            $idShop = !empty($params['idShop']) ? (int) $params['idShop'] : (int) $this->context->shop->id;
+            $idLang = (int) $params['idLang'];
+            if (!Configuration::get('RETRACTATION_ATTACH_CGV', null, null, $idShop)) {
+                return null;
+            }
+            $idCms = (int) Configuration::get('RETRACTATION_CGV_CMS_ID', null, null, $idShop)
+                ?: (int) Configuration::get('PS_CONDITIONS_CMS_ID', null, null, $idShop);
+            $cms = new CMS($idCms, $idLang, $idShop);
+            $title = trim((string) $cms->meta_title);
+            $content = (string) $cms->content;
+            if (!Validate::isLoadedObject($cms) || trim(strip_tags($content)) === '') {
+                throw new Exception('page CMS ' . $idCms . ' introuvable ou vide (langue ' . $idLang . ')');
+            }
+            $pdf = RetractationPdf::cached(
+                $this->version . '|' . $idCms . '|' . md5($title . $content), // version : PDF refait quand le rendu change
+                'cgv_' . $idShop . '_' . $idLang,
+                function () use ($title, $content) {
+                    // Balises inutiles en PDF ; <tcpdf> permettrait d'appeler des méthodes TCPDF.
+                    $content = preg_replace('#<(script|style|iframe|tcpdf)\b[^>]*>.*?</\1>|<tcpdf\b[^>]*/?>#is', '', $content);
+                    // Titre ajouté sauf si la page commence déjà par lui (page CGV native de PrestaShop).
+                    $text = trim(html_entity_decode(strip_tags($content), ENT_QUOTES, 'UTF-8'));
+                    $head = Tools::strtolower(Tools::substr($text, 0, Tools::strlen($title))) === Tools::strtolower($title)
+                        ? '' : '<h1>' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '</h1>';
+
+                    return RetractationPdf::render(
+                        $head . $content,
+                        null,
+                        $title
+                    );
+                }
+            );
+            if (!$pdf) {
+                throw new Exception('PDF non généré (TCPDF indisponible ?)');
+            }
+            $name = trim(preg_replace('/[^a-z0-9]+/', '-', Tools::strtolower((string) $cms->link_rewrite)), '-') ?: 'cgv';
+
+            $files = &$params['fileAttachment'];
+            if (empty($files)) {
+                $files = [];
+            } elseif (isset($files['content'])) {
+                $files = [$files];
+            }
+            $files[] = ['content' => $pdf, 'name' => $name . '.pdf', 'mime' => 'application/pdf'];
+        } catch (Throwable $e) {
+            PrestaShopLogger::addLog('Rétractation, CGV jointes à order_conf : ' . $e->getMessage(), 3, null, 'Module', (int) $this->id);
+        }
+
+        return null;
+    }
+
     public function hookActionAdminReturnListingFieldsModifier($params)
     {
         if (isset($params['select']) && strpos((string) $params['select'], 'o.`reference`') === false) {

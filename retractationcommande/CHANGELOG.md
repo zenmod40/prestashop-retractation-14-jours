@@ -2,11 +2,12 @@
 
 Toutes les évolutions notables du module. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/).
 
-## [1.7.1] — non publiée
+## [1.7.1] — 2026-12-11
 
 ### Ajouté
 - **Bon de retour téléchargeable par le client.** Une fois sa demande validée, le client télécharge son bon de retour pré-rempli (commande, demande, produits, adresse et instructions de retour) depuis le détail de sa commande, depuis la page de rétractation ou avec le lien ajouté à l'e-mail de validation, utile si la pièce jointe a été bloquée ou si l'e-mail est lu sur téléphone. Le lien suit l'option « Joindre un bon de retour PDF ».
 - **Bon de retour vierge à imprimer.** Un modèle à remplir à la main (nom, commande, produits), avec votre adresse et vos instructions de retour, est proposé sur la page de rétractation. Son adresse fixe, affichée en configuration, peut être ajoutée à vos CGV ou à une page CMS. Option « Proposer un bon de retour vierge », activée par défaut ; le PDF n'est produit qu'une fois et refait quand l'adresse ou les instructions de retour changent.
+- **CGV en PDF jointes à l'e-mail de confirmation de commande.** Le contrat doit être confirmé au client sur un support durable, CGV et formulaire de rétractation compris (art. L221-13) ; un lien vers le site ne suffit pas. Le module joint votre page CGV en PDF, dans la langue de la commande, à côté de la facture, et la refait dès que vous modifiez la page. Option « Joindre les CGV en PDF à l'e-mail de confirmation de commande », désactivée par défaut ; si le PDF ne peut pas être produit, l'e-mail part comme avant et l'erreur est notée dans le journal.
 
 ### Corrigé
 - **Le délai de 14 jours démarre à la réception, plus à la préparation.** PrestaShop renseigne la « date de livraison » d'une commande dès l'état « En cours de préparation » ou « Expédié ». Le module s'en servait : le délai pouvait démarrer plusieurs jours avant la réception du colis, et le bouton disparaître alors que le client était encore dans son délai légal. Le délai court désormais depuis l'entrée de la commande dans un état « Livré » de l'onglet Mapping des statuts (à défaut, l'état natif Livré).
@@ -40,7 +41,10 @@ Toutes les évolutions notables du module. Format inspiré de [Keep a Changelog]
 - **Bon de retour PDF : plus d'images distantes.** Une image placée dans les « Instructions spécifiques » faisait interroger son adresse par le serveur à chaque génération du bon. Le PDF ne garde que la mise en forme du texte ; l'e-mail est inchangé.
 - **Une demande ne se modifie plus que par les gestes SAV.** Les actions génériques du back-office (enregistrement direct, suppression) restaient accessibles par une adresse construite à la main à un employé qui avait les droits de modification ou de suppression : elles permettaient de réécrire ou d'effacer une demande sans historique. Elles sont désormais refusées ; la demande et son historique restent la preuve de l'accusé de réception.
 
-## [1.7.0] — non publiée
+### Modifié
+- **Pied de la page de configuration traduit**, en français ou en anglais selon la langue de l'employé, avec le badge de la charte TouchWeb pour une cybersécurité responsable, dont ZM40 est signataire, et un lien vers notre politique de sécurité. Le badge est livré dans le module : aucun appel externe. Composant commun ZM40 1.5.
+
+## [1.7.0] — non publiée seule, incluse dans la 1.7.1
 
 ### Ajouté
 - **Statut « Classée sans suite ».** Quand un client ouvre une demande puis ne donne plus de nouvelles, le service client peut la clore, qu'elle soit encore à vérifier ou déjà validée (« Conforme — procédure envoyée »). Aucun e-mail n'est envoyé au client ; une note interne facultative permet d'indiquer pourquoi (relances, échanges). Le retour produit natif lié passe dans un nouvel état, « Procédure close (sans suite) », créé par le module et traduit dans les huit langues : dans son espace client, le client lit que la procédure est close, pas que son retour est refusé. La commande redevient libre : si le client revient dans le délai légal, il peut déposer une nouvelle demande. Le statut est disponible dans le filtre de la liste des demandes.

@@ -29,6 +29,16 @@ function upgrade_module_1_7_1($module)
         Configuration::updateValue('RETRACTATION_BLANK_SLIP', 1);
     }
 
+    // CGV en PDF jointes à order_conf (nouveauté 1.7.1), désactivées par défaut.
+    if (!$module->registerHook('actionEmailSendBefore')) {
+        return false;
+    }
+    foreach (['RETRACTATION_ATTACH_CGV', 'RETRACTATION_CGV_CMS_ID'] as $key) {
+        if (!Configuration::hasKey($key)) {
+            Configuration::updateValue($key, 0);
+        }
+    }
+
     $delivered = RetractationRequest::getMappedStates('RETRACTATION_DELIVERED_STATES');
     if (!$delivered) {
         return true;

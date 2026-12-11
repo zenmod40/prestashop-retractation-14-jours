@@ -16,3 +16,7 @@ retractationcommande/pdf/
 .idea/
 .vscode/
 *.swp
+
+# Briefs et échanges internes entre sessions (dépôt public)
+BRIEF-*.md
+RETOUR-*.md
